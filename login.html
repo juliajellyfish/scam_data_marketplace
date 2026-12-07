@@ -31,7 +31,8 @@
         <fieldset id="signupFields" class="signup" disabled hidden>
           <label>ประเภทบัญชี</label>
           <div class="seg" id="acctType">
-            <label><input type="radio" name="acct" value="client" checked><span><b>ลูกค้าองค์กร</b>ซื้อชุดข้อมูล ใช้งานได้ทันที</span></label>
+            <label><input type="radio" name="acct" value="player"><span><b>ผู้เล่นเกม</b>ฝึกรู้ทันมิจฉาชีพ ใช้งานได้ทันที</span></label>
+            <label><input type="radio" name="acct" value="client"><span><b>ลูกค้าองค์กร</b>ซื้อชุดข้อมูล ใช้งานได้ทันที</span></label>
             <label><input type="radio" name="acct" value="surveyor"><span><b>เจ้าหน้าที่ลงพื้นที่</b>บันทึกเคส รอ admin อนุมัติ</span></label>
             <label><input type="radio" name="acct" value="analyst"><span><b>นักวิเคราะห์</b>ตรวจเคส รอ admin อนุมัติ</span></label>
           </div>
@@ -39,7 +40,7 @@
             <input class="input" id="company" maxlength="120" autocomplete="organization" required></div>
           <div class="field"><label for="fullName">ชื่อ-นามสกุล (ผู้ติดต่อ) *</label>
             <input class="input" id="fullName" maxlength="120" autocomplete="name" required></div>
-          <div class="field"><label for="phone">เบอร์โทรติดต่อ *</label><div id="phoneBox"></div></div>
+          <div class="field" id="phoneField"><label for="phone">เบอร์โทรติดต่อ *</label><div id="phoneBox"></div></div>
         </fieldset>
 
         <div class="field"><label for="email">อีเมล</label>
@@ -59,6 +60,7 @@
           <button type="button" data-e="analyst@example.com">analyst</button>
           <button type="button" data-e="client@example.com">client</button>
           <button type="button" data-e="julia@example.com">surveyor</button>
+          <button type="button" data-e="yonwaree@example.com">user (ผู้เล่นเกม)</button>
         </div>
       </form>
     </div>
@@ -72,14 +74,24 @@
   if (!db) showConfigNotice($('.login-box'));
   let signup = false;
   const params = new URLSearchParams(location.search);
+  // ?side=game = มาจากปุ่มเข้าเกม: ล็อกอินเสร็จแล้วส่งต่อไปเว็บเกมพร้อม session (ล็อกอินกลางอยู่ที่เว็บนี้)
+  const forGame = params.get('side') === 'game';
+  $(`input[name="acct"][value="${forGame ? 'player' : 'client'}"]`).checked = true;
+  if (forGame) {
+    $('.art h1').innerHTML = 'Scam<br>ฝึกรู้ทันมิจฉาชีพ';
+    $('.art p').hidden = true;   // ข้อความใต้หัวข้อเป็นของฝั่งคลังข้อมูล ซ่อนไว้ในโหมดเกม
+    $('#title').textContent = 'Login เพื่อเล่นเกม';
+    $('#alreadyGo').textContent = 'ไปเล่นเกม →';
+  }
 
   // ---------- ข้อความแจ้งด้านบนฟอร์ม ----------
   function showMsg(kind, role) {
     const M = {
-      game: `บัญชีนี้เป็นบัญชีผู้เล่นเกม ใช้งานได้ที่เว็บเกมเท่านั้น<br><a href="${esc(gameLink())}" target="_blank" rel="noopener">ไปที่เว็บเกม ↗ (เปิดแท็บใหม่)</a>`,
+      game: `บัญชีนี้เป็นบัญชีผู้เล่นเกม ใช้ได้เฉพาะเกมจำลองสถานการณ์<br><a href="login.html?side=game" onclick="event.preventDefault();goGame()">ไปเล่นเกม →</a>`,
       pending: `ส่งคำขอเป็น<b>${esc(ROLE_TH[role] || 'เจ้าหน้าที่')}</b>แล้ว รอ admin อนุมัติ<br>เมื่ออนุมัติแล้ว ล็อกอินด้วยอีเมลนี้ได้เลย`,
       missing: 'บัญชีนี้ล็อกอินได้ แต่ยังไม่ได้ผูกกับตาราง users ให้ admin ตรวจสอบก่อน',
       confirm: 'สมัครแล้ว กรุณายืนยันอีเมลจากกล่องจดหมายก่อนเข้าสู่ระบบ',
+      logout: 'ออกจากระบบแล้ว',
     };
     $('#msg').innerHTML = M[kind] ? `<div class="notice">${M[kind]}</div>` : '';
   }
@@ -109,17 +121,20 @@
     const p = await getProfile();
     if (!p) return;
     if (p.missing) { await db.auth.signOut(); return showMsg('missing'); }
-    if (p.role === 'user') {   // ผู้เล่นเกม หรือคำขอเป็นเจ้าหน้าที่ที่ยังไม่อนุมัติ: ไม่ค้างล็อกอินไว้ฝั่งนี้
+    if (p.role === 'user') {   // ผู้เล่นเกม หรือคำขอเป็นเจ้าหน้าที่ที่ยังไม่อนุมัติ
       // ดูคำขอจากตาราง users ก่อน ถ้าไม่มี (ยังไม่ได้รัน SQL) ดูจากข้อมูลที่กรอกตอนสมัคร
       const req = p.requested_role || p.authUser?.user_metadata?.requested_role;
-      await db.auth.signOut();
-      return req ? showMsg('pending', req) : showMsg('game');
+      if (req && !forGame) { await db.auth.signOut(); return showMsg('pending', req); }
+      if (params.get('side') === 'company') return showMsg('game');   // กดฝั่งคลังข้อมูล: บอกว่าบัญชีนี้ใช้ได้แค่เกม
+      return goGame();          // ที่เหลือ ผู้เล่นเกมไปเกม
     }
+    if (forGame) return goGame();   // เจ้าหน้าที่กดเข้าเกม (เช่น admin/analyst ไปจัดการโจทย์ในเกม)
     location.href = safeNext() || homeFor(p.role);
   }
 
   // ---------- สลับ ล็อกอิน / สมัคร ----------
-  const isStaff = () => $('input[name="acct"]:checked').value !== 'client';
+  const acctType = () => $('input[name="acct"]:checked').value;
+  const isStaff = () => ['surveyor', 'analyst'].includes(acctType());
   function setMode(on) {
     signup = on;
     $('#title').textContent = on ? 'สมัครสมาชิก' : 'Login';
@@ -132,8 +147,11 @@
     updateAcct();
   }
   function updateAcct() {
-    const staff = isStaff();
-    $('#companyField').hidden = staff; $('#company').disabled = staff || !signup;
+    const staff = isStaff(), acct = acctType(), noCompany = acct !== 'client', noPhone = acct === 'player';
+    $('#companyField').hidden = noCompany; $('#company').disabled = noCompany || !signup;
+    $('label[for="fullName"]').textContent = acct === 'client' ? 'ชื่อ-นามสกุล (ผู้ติดต่อ) *' : 'ชื่อ-นามสกุล *';
+    $('#phoneField').hidden = noPhone;
+    $$('#phoneField select, #phoneField input').forEach((x) => x.disabled = noPhone || !signup);
     $('#submit').textContent = !signup ? 'เข้าสู่ระบบ' : staff ? 'ส่งคำขอสมัคร' : 'สมัครสมาชิก';
   }
   $('#toggle').onclick = (e) => { e.preventDefault(); $('#msg').innerHTML = ''; setMode(!signup); };
@@ -161,12 +179,14 @@
       if (signup) {
         // trigger handle_new_auth_user สร้างแถว users ให้จาก metadata นี้
         // ลูกค้า = role client ใช้ได้ทันที / เจ้าหน้าที่ = role user + requested_role รอ admin อนุมัติ (เลือก role เองไม่ได้)
-        const staff = isStaff(), acct = $('input[name="acct"]:checked').value;
-        const meta = { full_name: $('#fullName').value.trim(), phone: readPhone($('#form'), 'phone').value,
-          ...(staff ? { role: 'user', requested_role: acct } : { role: 'client', company_name: $('#company').value.trim() }) };
+        const staff = isStaff(), acct = acctType();
+        const meta = acct === 'player'
+          ? { role: 'user', full_name: $('#fullName').value.trim() }
+          : { full_name: $('#fullName').value.trim(), phone: readPhone($('#form'), 'phone').value,
+              ...(staff ? { role: 'user', requested_role: acct } : { role: 'client', company_name: $('#company').value.trim() }) };
         // ลิงก์ยืนยันอีเมลให้กลับมาที่เว็บนี้ (Site URL ของโปรเจกต์เป็นเว็บเกมของเพื่อน) ต้องเพิ่มโดเมนนี้ใน Redirect URLs ด้วย
         const { data, error } = await db.auth.signUp({ email, password: pw,
-          options: { data: meta, emailRedirectTo: new URL('login.html', location.href).href } });
+          options: { data: meta, emailRedirectTo: new URL(acct === 'player' ? 'login.html?side=game' : 'login.html', location.href).href } });
         if (error) return toast(authError(error), true);
         if (!data.session) return showMsg('confirm');
       } else {
@@ -180,13 +200,22 @@
   // ---------- ถ้าล็อกอินค้างอยู่แล้ว ถามก่อน ไม่เด้งไปเอง ----------
   (async () => {
     if (!db) return;
+    // ?logout=1 = กดออกจากระบบจากเว็บเกม: ออกจากทุกเว็บ (ยกเลิก refresh token ของเว็บเกมด้วย)
+    if (params.get('logout')) {
+      const { error } = await db.auth.signOut({ scope: 'global' });
+      if (error) await db.auth.signOut({ scope: 'local' });
+      sessionStorage.clear();
+      history.replaceState(null, '', location.pathname + (forGame ? '?side=game' : ''));
+      return showMsg('logout');
+    }
     const { data } = await db.auth.getSession();
     if (!data.session) return;
     const p = await getProfile();
     if (!p || p.missing || p.role === 'user') return goHome();   // จัดการ + ออกจากระบบให้
     $('#alreadyName').textContent = p.company_name || p.full_name || p.email;
     $('#alreadyRole').textContent = ROLE_TH[p.role] || p.role;
-    $('#alreadyGo').href = safeNext() || homeFor(p.role);
+    $('#alreadyGo').href = forGame ? 'login.html?side=game' : safeNext() || homeFor(p.role);
+    if (forGame) $('#alreadyGo').onclick = (e) => { e.preventDefault(); goGame(); };
     $('#already').hidden = false; $('#form').hidden = true;
   })();
   $('#switchAcc').onclick = async () => {

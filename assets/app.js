@@ -23,7 +23,26 @@ const ROLE_HOME = {
 const GAME_EXTERNAL = typeof GAME_URL === 'string' && /^https?:\/\//.test(GAME_URL.trim());
 const gameLink = () => GAME_EXTERNAL ? GAME_URL.trim() : url('game/index.html');
 // หน้าแรกของ role (คืนค่าเป็นลิงก์ที่ใช้ได้เลย)
-const homeFor = (role) => role === 'user' ? gameLink() : url(ROLE_HOME[role] || 'index.html');
+// ผู้เล่นเกมไปหน้า login?side=game ซึ่งจะส่งต่อไปเว็บเกมพร้อม session
+const homeFor = (role) => role === 'user' ? url('login.html?side=game') : url(ROLE_HOME[role] || 'index.html');
+
+// ---------- เข้าเกม: ล็อกอินกลางอยู่ที่เว็บนี้ ----------
+// เว็บเกมอยู่คนละโดเมน (เบราว์เซอร์เก็บ session แยกโดเมน) จึงส่ง token ไปทาง #hash ของ URL
+// supabase-js ฝั่งเกมอ่าน hash แบบนี้แล้วสร้าง session ให้เอง และลบ hash ออกจากแถบที่อยู่ (hash ไม่ถูกส่งไปที่เซิร์ฟเวอร์)
+function gameUrlWithSession(s) {
+  if (!GAME_EXTERNAL || !s) return gameLink();
+  const now = Math.floor(Date.now() / 1000);
+  const h = new URLSearchParams({
+    access_token: s.access_token, refresh_token: s.refresh_token, token_type: 'bearer',
+    expires_in: String(Math.max(60, (s.expires_at || now + 3600) - now)), expires_at: String(s.expires_at || now + 3600),
+  });
+  return GAME_URL.trim().replace(/#.*$/, '') + '#' + h;
+}
+// ล็อกอินอยู่ = ไปเกมพร้อม session / ยังไม่ล็อกอิน = ไปหน้า login โหมดเกม
+async function goGame() {
+  const s = db ? (await db.auth.getSession()).data.session : null;
+  location.href = s ? gameUrlWithSession(s) : url('login.html?side=game');
+}
 const BRAND = 'Scam';   // ชื่อเว็บที่แสดงทุกหน้า
 const ROLE_TH = {
   admin: 'ผู้ดูแลระบบ', analyst: 'นักวิเคราะห์', client: 'ลูกค้าองค์กร',
@@ -97,7 +116,9 @@ async function requireRole(allowed) {
     throw new Error('profile missing');
   }
   if (p.role === 'user') {   // บัญชีผู้เล่นเกม หรือคนที่ขอเป็นเจ้าหน้าที่แต่ admin ยังไม่อนุมัติ
-    await db.auth.signOut(); location.href = url('login.html?msg=' + (p.requested_role || p.authUser?.user_metadata?.requested_role ? 'pending' : 'game')); throw new Error('no access');
+    if (p.requested_role || p.authUser?.user_metadata?.requested_role) { await db.auth.signOut(); location.href = url('login.html?msg=pending'); }
+    else location.href = url('login.html?side=game');   // ผู้เล่นเกม: พาไปเกม
+    throw new Error('no access');
   }
   if (p.role !== 'admin' && !allowed.includes(p.role)) {
     location.href = homeFor(p.role); throw new Error('wrong role');
@@ -120,7 +141,9 @@ async function logout() {
 function renderTopbar(p, opts = {}) {
   const here = location.pathname.split('/').pop() || 'index.html';   // เปิดที่ "/" = หน้าแรก
   const links = [];
-  if (p) {
+  if (opts.central) {
+    // หน้าแรก = หน้ากลางของทั้งระบบ (เกม + คลังข้อมูล) ไม่มีเมนูของฝั่งใดฝั่งหนึ่ง
+  } else if (p) {
     const r = p.role;
     if (r === 'surveyor' || r === 'admin') links.push(['company/surveyor.html', 'บันทึกรายงาน']);
     if (r === 'analyst' || r === 'admin') links.push(['company/analyst.html', 'งานนักวิเคราะห์']);
@@ -141,7 +164,7 @@ function renderTopbar(p, opts = {}) {
   const bar = document.createElement('header');
   bar.className = 'topbar';
   bar.innerHTML = `<div class="container">
-      <a class="brand" href="${url('index.html')}"><span class="logo">🛡️</span><span>${BRAND}<small>Data Marketplace</small></span></a>
+      <a class="brand" href="${url('index.html')}"><span class="logo">🛡️</span><span>${BRAND}<small>${opts.central ? 'รู้ทันมิจฉาชีพ' : 'Data Marketplace'}</small></span></a>
       ${search}<nav class="nav">${tabs}</nav>
       <div class="tools"><a class="icon-btn" title="หน้าแรก" href="${url('index.html')}">⌂</a>${right}</div></div>`;
   $('header.topbar')?.remove();
@@ -154,8 +177,8 @@ function renderFooter() {
   f.innerHTML = `<div class="container">
     <div><div class="brand"><span class="logo">🛡️</span><span>${BRAND}</span></div>
       <p>ระบบคลังข้อมูลและจำลองสถานการณ์ฝึกรู้ทันมิจฉาชีพ<br>โครงงาน AIE313</p></div>
-    <div><h4>คลังข้อมูล</h4><a href="${url('company/catalog.html')}">แคตตาล็อกชุดข้อมูล</a><a href="${url('login.html')}">เข้าสู่ระบบ</a></div>
-    <div><h4>ฝึกรู้ทัน</h4><a href="${gameLink()}" target="_blank" rel="noopener">เกมจำลองสถานการณ์ ↗</a></div>
+    <div><h4>คลังข้อมูล</h4><a href="${url('login.html?side=company')}">เข้าสู่ระบบคลังข้อมูล</a></div>
+    <div><h4>ฝึกรู้ทัน</h4><a href="${url('login.html?side=game')}" onclick="event.preventDefault();goGame()">เกมจำลองสถานการณ์ →</a></div>
     <div><h4>ติดต่อ</h4><a href="#">เกี่ยวกับเรา</a><a href="#">นโยบายความเป็นส่วนตัว</a><a href="#">คำถาม Q&amp;A</a></div>
   </div>`;
   document.body.appendChild(f);

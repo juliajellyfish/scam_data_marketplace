@@ -21,18 +21,17 @@
     <div class="container">
       <h2 class="section-title">คุณต้องการเข้าใช้งานแบบไหน?</h2>
       <div class="grid c2">
-        <a class="card role-card" id="gameCard" href="game/index.html" target="_blank" rel="noopener">
+        <a class="card role-card" id="gameCard" href="login.html?side=game">
           <div class="emoji">🎮</div>
           <h2>ฝึกรู้ทันมิจฉาชีพ</h2>
           <p class="muted">เล่นเกมจำลองสถานการณ์ คุยกับมิจฉาชีพจำลอง แล้วดูว่าคุณรู้ทันหรือเปล่า เหมาะกับประชาชนทั่วไป</p>
-          <span class="btn go">เข้าสู่เกม ↗</span>
-          <span class="muted" style="font-size:14px;margin-top:-6px">เปิดในแท็บใหม่</span>
+          <span class="btn go">เข้าสู่เกม →</span>
         </a>
         <a class="card role-card alt" href="login.html?side=company">
           <div class="emoji">📊</div>
           <h2>คลังข้อมูล / Marketplace</h2>
           <p style="color:#D6E8FF">สำหรับเจ้าหน้าที่ลงพื้นที่ นักวิเคราะห์ และบริษัทลูกค้าที่ต้องการซื้อชุดข้อมูลกลโกงไปใช้งาน</p>
-          <div class="row go"><span class="btn sky">เข้าสู่ระบบ →</span><span class="btn ghost" onclick="event.preventDefault();location.href='company/catalog.html'">ดูแคตตาล็อก</span></div>
+          <div class="row go"><span class="btn sky">เข้าสู่ระบบ →</span></div>
         </a>
       </div>
     </div>
@@ -63,7 +62,7 @@
 <script src="assets/app.js"></script>
 <script>
   renderFooter();
-  $('#gameCard').href = gameLink();
+  $('#gameCard').onclick = (e) => { e.preventDefault(); goGame(); };
 
   // ---------- บทความเตือนภัย ----------
   let arts = [], showAll = false;
@@ -96,10 +95,11 @@
   })();
   // ถ้าล็อกอินค้างไว้ ให้ปุ่มฝั่งคลังข้อมูลพาไปหน้าของ role เลย
   (async () => {
-    renderTopbar(null, { noLogin: true });   // หน้าแรกไม่มีปุ่มล็อกอินด้านบน ให้กดการ์ดเข้าฝั่งของใครของมัน
+    // หน้าแรก = หน้ากลาง: ไม่มีเมนู/ปุ่มล็อกอินด้านบน ทั้งสองการ์ดต้องผ่านหน้า login ก่อน
+    renderTopbar(null, { noLogin: true, central: true });
     const p = await getProfile();
     if (p && !p.missing) {
-      renderTopbar(p, { noLogin: true });
+      renderTopbar(p, { noLogin: true, central: true });
       const home = ROLE_HOME[p.role];
       if (home && p.role !== 'user') $('.role-card.alt').href = homeFor(p.role);
     }
