@@ -247,10 +247,12 @@ const TOOLS: Record<string, Tool> = {
     parameters: { type: 'object', required: ['group_by'], properties: {
       group_by: strProp('จัดกลุ่มตาม', { enum: ['dataset', 'category', 'month', 'client', 'license_type', 'payment_method'] }),
       status: strProp('สถานะคำสั่งซื้อ (ค่าเริ่มต้น paid)', { enum: ['paid', 'pending', 'cancelled', 'refunded', 'all'] }),
+      sort: strProp('เรียงลำดับตาม: revenue = ยอดเงินรวม (ค่าเริ่มต้น), orders = จำนวนครั้งที่ซื้อ ใช้ orders เมื่อถาม "ซื้อบ่อย/ซื้อมากที่สุด/กี่ครั้ง"', { enum: ['revenue', 'orders'] }),
       limit: numProp('จำนวนกลุ่มสูงสุด เช่น 5 สำหรับ top 5'),
     } },
     async run({ db }, a) {
       const status = a.status ?? 'paid';
+      const byOrders = a.sort === 'orders';
       let q = db.from('marketplace_purchases').select('purchase_id, client_user_id, dataset_id, purchase_date, price_paid, status');
       if (status !== 'all') q = q.eq('status', status);
       const [p, d, u, pay, cm] = await Promise.all([q,
@@ -267,9 +269,10 @@ const TOOLS: Record<string, Tool> = {
         license_type: (x) => ds[x.dataset_id]?.license_type ?? '-', payment_method: (x) => pm[x.purchase_id] ?? 'ไม่มีการชำระ' };
       let rows = groupAgg(check(p) as any[], key[a.group_by] ?? key.dataset, (x) => num(x.price_paid), a.group_by)
         .map((g) => ({ [a.group_by]: g[a.group_by], orders: g.count, revenue: g.sum, avg_price: g.avg, min_price: g.min, max_price: g.max }));
+      rows.sort((x, y) => byOrders ? (y.orders - x.orders) || (y.revenue - x.revenue) : (y.revenue - x.revenue));
       if (a.limit) rows = rows.slice(0, a.limit);
       const col = { dataset: 'd.dataset_title', category: 'c.name', month: "to_char(p.purchase_date, 'YYYY-MM')", client: 'u.full_name', license_type: 'd.license_type', payment_method: 'pay.method' }[a.group_by as string] ?? 'd.dataset_title';
-      return { query: `SELECT ${col}, COUNT(*), SUM(p.price_paid), AVG(p.price_paid), MIN(p.price_paid), MAX(p.price_paid)\nFROM marketplace_purchases p JOIN marketplace_datasets d ON d.dataset_id = p.dataset_id JOIN scam_categories c ON c.id = d.category_id\n  JOIN users u ON u.id = p.client_user_id LEFT JOIN marketplace_payments pay ON pay.purchase_id = p.purchase_id AND pay.status = 'success'${status !== 'all' ? `\nWHERE p.status = '${status}'` : ''}\nGROUP BY ${col} ORDER BY SUM(p.price_paid) DESC${a.limit ? ' LIMIT ' + a.limit : ''}`, rows };
+      return { query: `SELECT ${col}, COUNT(*), SUM(p.price_paid), AVG(p.price_paid), MIN(p.price_paid), MAX(p.price_paid)\nFROM marketplace_purchases p JOIN marketplace_datasets d ON d.dataset_id = p.dataset_id JOIN scam_categories c ON c.id = d.category_id\n  JOIN users u ON u.id = p.client_user_id LEFT JOIN marketplace_payments pay ON pay.purchase_id = p.purchase_id AND pay.status = 'success'${status !== 'all' ? `\nWHERE p.status = '${status}'` : ''}\nGROUP BY ${col} ORDER BY ${byOrders ? 'COUNT(*) DESC, SUM(p.price_paid) DESC' : 'SUM(p.price_paid) DESC'}${a.limit ? ' LIMIT ' + a.limit : ''}`, rows };
     },
   },
   dataset_stats: {
