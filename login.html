@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เข้าสู่ระบบ | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-base="">
+<main class="split">
+  <div class="art">
+    <a href="index.html" style="color:#8BC6FD">← กลับหน้าแรก</a>
+    <h1 style="margin-top:24px">Scam<br>Data Marketplace</h1>
+    <p>คลังข้อมูลกลโกงที่ผ่านการตรวจสอบ สำหรับเจ้าหน้าที่ นักวิเคราะห์ และองค์กรที่ต้องการนำไปใช้ป้องกันภัย</p>
+    <div class="deco">🛡️</div>
+  </div>
+  <div class="form-side">
+    <div class="login-box">
+      <div id="msg"></div>
+
+      <!-- ล็อกอินค้างอยู่แล้ว: ไม่เด้งไปเอง ให้เลือกว่าจะไปต่อหรือเปลี่ยนบัญชี -->
+      <div id="already" class="card already" hidden>
+        <p style="margin-top:0">คุณล็อกอินอยู่แล้วในชื่อ<br><b id="alreadyName"></b> <span class="badge" id="alreadyRole"></span></p>
+        <a class="btn navy block" id="alreadyGo">ไปหน้าของฉัน →</a>
+        <button type="button" class="btn ghost block" id="switchAcc" style="margin-top:10px">ออกจากระบบ / ใช้บัญชีอื่น</button>
+      </div>
+
+      <form id="form" novalidate>
+        <h2 id="title">Login</h2>
+
+        <fieldset id="signupFields" class="signup" disabled hidden>
+          <label>ประเภทบัญชี</label>
+          <div class="seg" id="acctType">
+            <label><input type="radio" name="acct" value="client" checked><span><b>ลูกค้าองค์กร</b>ซื้อชุดข้อมูล ใช้งานได้ทันที</span></label>
+            <label><input type="radio" name="acct" value="surveyor"><span><b>เจ้าหน้าที่ลงพื้นที่</b>บันทึกเคส รอ admin อนุมัติ</span></label>
+            <label><input type="radio" name="acct" value="analyst"><span><b>นักวิเคราะห์</b>ตรวจเคส รอ admin อนุมัติ</span></label>
+          </div>
+          <div class="field" id="companyField"><label for="company">ชื่อบริษัท / องค์กร *</label>
+            <input class="input" id="company" maxlength="120" autocomplete="organization" required></div>
+          <div class="field"><label for="fullName">ชื่อ-นามสกุล (ผู้ติดต่อ) *</label>
+            <input class="input" id="fullName" maxlength="120" autocomplete="name" required></div>
+          <div class="field"><label for="phone">เบอร์โทรติดต่อ *</label><div id="phoneBox"></div></div>
+        </fieldset>
+
+        <div class="field"><label for="email">อีเมล</label>
+          <input class="input" id="email" type="email" placeholder="name@company.com" required maxlength="254" autocomplete="email"></div>
+        <div class="field"><label for="password">รหัสผ่าน</label>
+          <div class="pw-wrap"><input class="input" id="password" type="password" required minlength="6" maxlength="72" autocomplete="current-password">
+            <button type="button" class="pw-eye" data-eye="password" aria-label="แสดงรหัสผ่าน">👁</button></div></div>
+        <div class="field" id="password2Field" hidden><label for="password2">ยืนยันรหัสผ่าน</label>
+          <input class="input" id="password2" type="password" minlength="6" maxlength="72" autocomplete="new-password" disabled></div>
+
+        <button class="btn navy block" id="submit">เข้าสู่ระบบ</button>
+        <p class="muted" style="text-align:center;margin-top:14px">
+          <a href="#" id="toggle">ยังไม่มีบัญชี? สมัครสมาชิก</a>
+        </p>
+        <div class="test-accounts" id="testAccounts">บัญชีทดสอบ (กดเพื่อกรอกอีเมล):<br>
+          <button type="button" data-e="admin@example.com">admin</button>
+          <button type="button" data-e="analyst@example.com">analyst</button>
+          <button type="button" data-e="client@example.com">client</button>
+          <button type="button" data-e="julia@example.com">surveyor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/fields.js"></script>
+<script>
+  if (!db) showConfigNotice($('.login-box'));
+  let signup = false;
+  const params = new URLSearchParams(location.search);
+
+  // ---------- ข้อความแจ้งด้านบนฟอร์ม ----------
+  function showMsg(kind, role) {
+    const M = {
+      game: `บัญชีนี้เป็นบัญชีผู้เล่นเกม ใช้งานได้ที่เว็บเกมเท่านั้น<br><a href="${esc(gameLink())}" target="_blank" rel="noopener">ไปที่เว็บเกม ↗ (เปิดแท็บใหม่)</a>`,
+      pending: `ส่งคำขอเป็น<b>${esc(ROLE_TH[role] || 'เจ้าหน้าที่')}</b>แล้ว รอ admin อนุมัติ<br>เมื่ออนุมัติแล้ว ล็อกอินด้วยอีเมลนี้ได้เลย`,
+      missing: 'บัญชีนี้ล็อกอินได้ แต่ยังไม่ได้ผูกกับตาราง users ให้ admin ตรวจสอบก่อน',
+      confirm: 'สมัครแล้ว กรุณายืนยันอีเมลจากกล่องจดหมายก่อนเข้าสู่ระบบ',
+    };
+    $('#msg').innerHTML = M[kind] ? `<div class="notice">${M[kind]}</div>` : '';
+  }
+  if (params.get('msg')) showMsg(params.get('msg'));
+
+  // next ต้องเป็นหน้าในเว็บนี้เท่านั้น (กันลิงก์ ?next=javascript:... หรือพาไปเว็บอื่น)
+  function safeNext() {
+    const n = params.get('next');
+    return n && /^\/(?!\/)/.test(n) && !/[\\\s]/.test(n) ? n : null;
+  }
+
+  // แปลง error ของ Supabase Auth เป็นภาษาคน
+  function authError(error) {
+    const m = error?.message || String(error);
+    if (/Invalid login credentials/i.test(m)) return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+    if (/Email not confirmed/i.test(m)) return 'ยังไม่ได้ยืนยันอีเมล กรุณากดลิงก์ในอีเมลก่อน';
+    if (/already (been )?registered|already exists/i.test(m)) return 'อีเมลนี้สมัครไว้แล้ว ให้กด "เข้าสู่ระบบ" แทน';
+    if (error?.status === 429 || /rate limit|too many/i.test(m)) return 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่';
+    if (/Password should/i.test(m)) return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+    if (/validate email|invalid.*email/i.test(m)) return 'รูปแบบอีเมลไม่ถูกต้อง';
+    if (/fetch|network/i.test(m)) return 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองเช็กอินเทอร์เน็ตแล้วลองใหม่';
+    return m;
+  }
+
+  // ---------- หลังล็อกอิน: อ่าน users.role แล้วพาไปหน้าของ role นั้น ----------
+  async function goHome() {
+    const p = await getProfile();
+    if (!p) return;
+    if (p.missing) { await db.auth.signOut(); return showMsg('missing'); }
+    if (p.role === 'user') {   // ผู้เล่นเกม หรือคำขอเป็นเจ้าหน้าที่ที่ยังไม่อนุมัติ: ไม่ค้างล็อกอินไว้ฝั่งนี้
+      // ดูคำขอจากตาราง users ก่อน ถ้าไม่มี (ยังไม่ได้รัน SQL) ดูจากข้อมูลที่กรอกตอนสมัคร
+      const req = p.requested_role || p.authUser?.user_metadata?.requested_role;
+      await db.auth.signOut();
+      return req ? showMsg('pending', req) : showMsg('game');
+    }
+    location.href = safeNext() || homeFor(p.role);
+  }
+
+  // ---------- สลับ ล็อกอิน / สมัคร ----------
+  const isStaff = () => $('input[name="acct"]:checked').value !== 'client';
+  function setMode(on) {
+    signup = on;
+    $('#title').textContent = on ? 'สมัครสมาชิก' : 'Login';
+    $('#submit').textContent = on ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+    $('#signupFields').hidden = $('#signupFields').disabled = !on;
+    $('#password2Field').hidden = $('#password2').disabled = !on;
+    $('#password').autocomplete = on ? 'new-password' : 'current-password';
+    $('#testAccounts').hidden = on;
+    $('#toggle').textContent = on ? 'มีบัญชีแล้ว? เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก';
+    updateAcct();
+  }
+  function updateAcct() {
+    const staff = isStaff();
+    $('#companyField').hidden = staff; $('#company').disabled = staff || !signup;
+    $('#submit').textContent = !signup ? 'เข้าสู่ระบบ' : staff ? 'ส่งคำขอสมัคร' : 'สมัครสมาชิก';
+  }
+  $('#toggle').onclick = (e) => { e.preventDefault(); $('#msg').innerHTML = ''; setMode(!signup); };
+  $$('input[name="acct"]').forEach((r) => r.onchange = updateAcct);
+  $('#phoneBox').innerHTML = phoneFieldHTML('phone', '', { required: true });
+  bindFields($('#form'));
+  $$('.test-accounts button').forEach((b) => b.onclick = () => { $('#email').value = b.dataset.e; $('#password').focus(); });
+  $$('[data-eye]').forEach((b) => b.onclick = () => {
+    const i = $('#' + b.dataset.eye), show = i.type === 'password';
+    $$('#password, #password2').forEach((x) => x.type = show ? 'text' : 'password');
+    b.textContent = show ? '🙈' : '👁'; b.setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+  });
+
+  // ---------- ส่งฟอร์ม ----------
+  $('#form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!db) return;
+    const pw = $('#password').value;
+    $('#password2').setCustomValidity(signup && $('#password2').value !== pw ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน' : '');
+    if (!$('#form').reportValidity()) return;
+    const email = $('#email').value.trim().toLowerCase();
+    const btn = $('#submit'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = signup ? 'กำลังสมัคร...' : 'กำลังเข้าสู่ระบบ...';
+    try {
+      if (signup) {
+        // trigger handle_new_auth_user สร้างแถว users ให้จาก metadata นี้
+        // ลูกค้า = role client ใช้ได้ทันที / เจ้าหน้าที่ = role user + requested_role รอ admin อนุมัติ (เลือก role เองไม่ได้)
+        const staff = isStaff(), acct = $('input[name="acct"]:checked').value;
+        const meta = { full_name: $('#fullName').value.trim(), phone: readPhone($('#form'), 'phone').value,
+          ...(staff ? { role: 'user', requested_role: acct } : { role: 'client', company_name: $('#company').value.trim() }) };
+        const { data, error } = await db.auth.signUp({ email, password: pw, options: { data: meta } });
+        if (error) return toast(authError(error), true);
+        if (!data.session) return showMsg('confirm');
+      } else {
+        const { error } = await db.auth.signInWithPassword({ email, password: pw });
+        if (error) return toast(authError(error), true);
+      }
+      await goHome();
+    } finally { btn.disabled = false; btn.textContent = label; }
+  };
+
+  // ---------- ถ้าล็อกอินค้างอยู่แล้ว ถามก่อน ไม่เด้งไปเอง ----------
+  (async () => {
+    if (!db) return;
+    const { data } = await db.auth.getSession();
+    if (!data.session) return;
+    const p = await getProfile();
+    if (!p || p.missing || p.role === 'user') return goHome();   // จัดการ + ออกจากระบบให้
+    $('#alreadyName').textContent = p.company_name || p.full_name || p.email;
+    $('#alreadyRole').textContent = ROLE_TH[p.role] || p.role;
+    $('#alreadyGo').href = safeNext() || homeFor(p.role);
+    $('#already').hidden = false; $('#form').hidden = true;
+  })();
+  $('#switchAcc').onclick = async () => {
+    await db.auth.signOut(); sessionStorage.clear();
+    $('#already').hidden = true; $('#form').hidden = false; $('#email').focus();
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกรายงาน | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="hero small"><div class="container">
+    <span class="pill-label">เจ้าหน้าที่ลงพื้นที่</span>
+    <h1>บันทึกรายงานจากภาคสนาม</h1>
+    <p>บันทึกเคสที่เก็บมาจากการลงพื้นที่ รายงานจะอยู่ในสถานะ "รอตรวจ" จนกว่านักวิเคราะห์จะยืนยัน</p>
+    <p style="margin-top:14px"><a class="btn sky" href="chat.html">🤖 หรือเล่าเรื่องให้ AI ร่างรายงานให้</a></p>
+  </div><div class="deco">📝</div></section>
+
+  <section class="section"><div class="container">
+    <div class="grid c4" id="stats" style="margin-bottom:28px"></div>
+    <div class="tabs">
+      <button class="active" data-tab="work">บันทึกรายงาน</button>
+      <button data-tab="mine">สรุปผลงานของฉัน</button>
+    </div>
+
+    <section class="panel active" id="work">
+    <div class="grid two-col">
+      <form class="card" id="form" novalidate>
+        <span class="pill-label">รายงานใหม่</span>
+        <div class="form-grid">
+          <div class="field full"><label>ประเภทกลโกง *</label><div id="catBox"></div></div>
+          <div class="field"><label for="incident">วันเวลาที่เกิดเหตุ *</label><input class="input" id="incident" type="datetime-local" min="2000-01-01T00:00" required></div>
+          <div class="field"><label for="loss">มูลค่าความเสียหาย (บาท)</label><input class="input" id="loss" type="number" min="0" max="1000000000" step="0.01" value="0" inputmode="decimal">
+            <small class="hint">ไม่เสียเงิน ใส่ 0</small></div>
+          <div class="field full"><label>เบอร์โทรมิจฉาชีพ</label><div id="phoneBox"></div></div>
+          <div class="field full"><label>บัญชีที่มิจฉาชีพให้โอนเงิน</label><div id="accBox"></div></div>
+          <div class="field full"><label for="desc">รายละเอียดเหตุการณ์ *</label>
+            <textarea id="desc" required minlength="20" maxlength="3000" placeholder="เล่าสิ่งที่เกิดขึ้น ข้อความ/ลิงก์ที่ได้รับ วิธีที่มิจฉาชีพใช้"></textarea>
+            <small class="hint" id="descCount"></small></div>
+          <div class="full" id="consentBox"></div>
+        </div>
+        <button class="btn navy block" id="submit">บันทึกรายงาน</button>
+      </form>
+
+      <div>
+        <div class="row" style="margin-bottom:12px"><span class="pill-label" style="margin:0">รายงานของฉัน</span><span class="spacer"></span>
+          <select id="statusFilter" style="width:auto"><option value="">ทุกสถานะ</option><option value="pending">รอตรวจ</option><option value="verified">ยืนยันแล้ว</option><option value="rejected">ไม่ผ่าน</option></select></div>
+        <div id="list" class="grid"></div>
+      </div>
+    </div>
+    </section>
+
+    <!-- สรุปผลงาน: อ่านจาก SQL view v_my_* (เห็นเฉพาะรายงานของตัวเอง) -->
+    <section class="panel" id="mine">
+      <div class="filter-row"><label for="mRange">ช่วงเวลากราฟรายเดือน</label>
+        <select id="mRange"><option value="6">6 เดือนล่าสุด</option><option value="12" selected>12 เดือนล่าสุด</option><option value="0">ทั้งหมด</option></select></div>
+      <div id="mineBody"><div class="empty">กำลังโหลด…</div></div>
+    </section>
+  </div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/fields.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../assets/dash.js"></script>
+<script>
+let me, cats, reports = [];
+
+async function load() {
+  // RLS ให้เห็นเฉพาะรายงานของตัวเอง (admin เห็นทั้งหมด จึงกรอง user_id เพิ่ม)
+  // select * เพื่อให้ได้คอลัมน์ใหม่ (category_other, scammer_bank) ถ้ารัน SQL อัปเดตแล้ว
+  const { data, error } = await db.from('scam_reports').select('*')
+    .eq('user_id', me.id).order('created_at', { ascending: false });
+  if (error) return fail(error, 'โหลดรายงาน');
+  reports = data; draw();
+}
+
+function draw() {
+  const c = (s) => reports.filter((r) => r.status === s).length;
+  $('#stats').innerHTML = [['blue', reports.length, 'รายงานทั้งหมด'], ['', c('pending'), 'รอตรวจ'], ['', c('verified'), 'ยืนยันแล้ว'], ['', c('rejected'), 'ไม่ผ่าน']]
+    .map(([k, n, l]) => `<div class="stat ${k}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  const f = $('#statusFilter').value;
+  const list = reports.filter((r) => !f || r.status === f);
+  $('#list').innerHTML = list.length ? list.map((r) => `<div class="card">
+      <div class="row"><b style="color:var(--navy)">#${r.report_id} ${esc(cats.map[r.category_id] || '')}${r.category_other ? ': ' + esc(r.category_other) : ''}</b><span class="spacer"></span>${badge(r.status)}</div>
+      <p style="margin:8px 0">${r.ai_drafted ? '<span class="badge">🤖 AI ร่าง</span> ' : ''}${esc(r.description)}</p>${(r.tactics || []).length ? `<div class="row" style="gap:6px;margin-top:6px">${r.tactics.map((t) => `<span class="badge">${esc(t)}</span>`).join('')}</div>` : ''}
+      <ul class="meta"><li data-i="📅">เกิดเหตุ ${fdatetime(r.incident_date)}</li>
+        <li data-i="💸">ความเสียหาย ${money(r.loss_amount)}</li>
+        ${r.scammer_phone ? `<li data-i="📞">${esc(r.scammer_phone)}</li>` : ''}
+        ${r.scammer_account_no ? `<li data-i="🏦">${r.scammer_bank ? esc(bankName(r.scammer_bank)) + ' ' : ''}${esc(r.scammer_account_no)}</li>` : ''}
+        <li data-i="${r.consent_to_share ? '✅' : '🚫'}">${r.consent_to_share ? 'ยินยอมให้ใช้ข้อมูล' : 'ไม่ยินยอมให้ใช้ข้อมูล'} · ${r.source_type === 'field_survey' ? 'ลงพื้นที่' : 'ผู้ใช้แจ้งเอง'}</li></ul>
+      ${r.status === 'pending' ? `<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn danger sm" data-del="${r.report_id}">ลบ</button></div>` : ''}
+    </div>`).join('') : '<div class="empty card">ยังไม่มีรายงาน</div>';
+  $$('[data-del]').forEach((b) => b.onclick = () => del(+b.dataset.del));
+}
+
+async function del(id) {
+  if (!await confirmBox(`ลบรายงาน #${id}?`, 'ลบได้เฉพาะรายงานที่ยังรอตรวจ ลบแล้วกู้คืนไม่ได้', { ok: 'ลบรายงาน', danger: true })) return;
+  const { error } = await db.from('scam_reports').delete().eq('report_id', id);
+  if (error) return fail(error, 'ลบ');
+  toast('ลบแล้ว'); load();
+}
+
+// ================= สรุปผลงานของฉัน =================
+const MY_VIEWS = ['v_my_report_kpi', 'v_my_report_by_category', 'v_my_reports_monthly'];
+const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : '–';
+async function drawMine() {
+  try {
+    const [kpi, byCat, monthly] = await Promise.all(MY_VIEWS.map((v) => viewOr(v, { reports, cats })));
+    const k = kpi[0] || {}, months = fillMonths(monthly, +$('#mRange').value);
+    const decided = Number(k.verified || 0) + Number(k.rejected || 0);
+    $('#mineBody').innerHTML = missingNotice(MY_VIEWS) + (!Number(k.total_reports) ? '<div class="empty card">ยังไม่มีรายงาน บันทึกรายงานแรกที่แท็บ "บันทึกรายงาน"</div>' : `
+      <div class="grid c4" style="margin-bottom:20px">${kpiTiles([
+        [pct(k.verified, decided), 'อัตราผ่านการตรวจ', `ยืนยัน ${num(k.verified)} จากที่ตรวจแล้ว ${num(decided)}`, 'blue'],
+        [pct(k.consented, k.total_reports), 'ผู้เสียหายยินยอมให้ใช้ข้อมูล', `${num(k.consented)} จาก ${num(k.total_reports)} รายงาน`],
+        [moneyOr(k.total_loss), 'ความเสียหายที่บันทึกไว้', 'SUM ไม่นับรายงานที่ไม่ผ่าน'],
+        [moneyOr(k.avg_loss), 'เสียหายเฉลี่ยต่อเคส', `SD ${moneyOr(k.sd_loss)} · สูงสุด ${moneyOr(k.max_loss)}`]])}</div>
+      <div class="dash-grid">
+        ${chartCard('รายงานของฉันแยกตามหมวด', 'v_my_report_by_category', hbarChart(byCat, { label: (r) => r.category_name || '-', value: (r) => +r.total_reports,
+          tip: (r) => [`รายงาน ${num(r.total_reports)} · ยืนยัน ${num(r.verified)} · รอตรวจ ${num(r.pending)}`, `เสียหายรวม ${moneyOr(r.total_loss)}`] }), 'จำนวนรายงาน')}
+        ${chartCard('รายงานของฉันรายเดือน', 'v_my_reports_monthly', colChart(months, { value: (r) => +(r.total_reports || 0),
+          tip: (r) => [`รายงาน ${num(r.total_reports || 0)}`, `ยืนยันแล้ว ${num(r.verified || 0)}`, `เสียหาย ${money(r.total_loss || 0)}`] }), 'นับตามวันที่เกิดเหตุ')}
+        <div class="card full chart-card"><div class="chart-head"><h4>สรุปตามหมวด</h4><span class="muted">COUNT · SUM · AVG · MAX · MIN · STDDEV_POP (ไม่นับรายงานที่ไม่ผ่าน)</span></div>
+          <div class="table-wrap">${statTable(byCat.slice().sort((a, b) => b.total_reports - a.total_reports), [
+            ['หมวด', (r) => esc(r.category_name || '-')], ['รายงาน', (r) => num(r.total_reports), 'num'], ['ยืนยัน', (r) => num(r.verified), 'num'],
+            ['รอตรวจ', (r) => num(r.pending), 'num'], ['รวม (SUM)', (r) => moneyOr(r.total_loss), 'num'], ['เฉลี่ย (AVG)', (r) => moneyOr(r.avg_loss), 'num'],
+            ['สูงสุด', (r) => moneyOr(r.max_loss), 'num'], ['ต่ำสุด', (r) => moneyOr(r.min_loss), 'num'], ['SD', (r) => moneyOr(r.sd_loss), 'num']])}</div>
+          ${srcNote('v_my_report_by_category')}</div>
+      </div>`);
+  } catch (e) { fail(e, 'โหลดสรุปผลงาน'); }
+}
+
+// วันเวลาปัจจุบันแบบ local สำหรับ datetime-local (ห้ามเลือกวันในอนาคต)
+const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+// สร้างช่องกรอกใหม่ (ตอนเปิดหน้า และหลังบันทึกสำเร็จ)
+function resetForm() {
+  $('#form').reset();
+  $('#catBox').innerHTML = categoryFieldHTML(cats.list, null);
+  $('#phoneBox').innerHTML = phoneFieldHTML('phone');
+  $('#accBox').innerHTML = accountFieldHTML('account');
+  $('#consentBox').innerHTML = consentFieldHTML(undefined);
+  $('#incident').max = nowLocal();
+  bindFields($('#form'));
+  countDesc();
+}
+const countDesc = () => { const n = $('#desc').value.trim().length; $('#descCount').textContent = `${n.toLocaleString()} / 3,000 ตัวอักษร${n && n < 20 ? ' (อย่างน้อย 20)' : ''}`; };
+$('#desc').oninput = countDesc;
+
+$('#form').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = $('#form');
+  $('#incident').max = nowLocal();
+  if (!f.reportValidity()) return;
+  const cat = readCategory(f), phone = readPhone(f, 'phone'), acc = readAccount(f, 'account');
+  const now = new Date().toISOString(), consent = readConsent(f);
+  $('#submit').disabled = true;
+  const { error } = await db.from('scam_reports').insert({
+    user_id: me.id,
+    category_id: cat.id,
+    ...(cat.other ? { category_other: cat.other } : {}),
+    incident_date: new Date($('#incident').value).toISOString(),
+    loss_amount: +$('#loss').value || 0,
+    scammer_phone: phone.value,
+    scammer_account_no: acc.value,
+    ...(acc.value && acc.bank ? { scammer_bank: acc.bank } : {}),
+    description: $('#desc').value.trim(),
+    status: 'pending',                 // RLS บังคับให้เริ่มที่ pending
+    source_type: 'field_survey',
+    consent_to_share: consent, consent_at: consent ? now : null, created_at: now,
+  });
+  $('#submit').disabled = false;
+  if (error) return fail(error, 'บันทึกรายงาน');
+  toast('บันทึกรายงานแล้ว รอนักวิเคราะห์ตรวจสอบ');
+  resetForm(); load();
+};
+
+(async () => {
+  me = await requireRole(['surveyor']);
+  renderFooter();
+  cats = await loadCategories();
+  resetForm();
+  $('#statusFilter').onchange = draw;
+  setupTabs((t) => t === 'mine' && drawMine());
+  $('#mRange').onchange = drawMine;
+  load();
+})();
+</script>
+</body>
+</html>

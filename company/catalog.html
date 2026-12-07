@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แคตตาล็อกชุดข้อมูล | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="hero small"><div class="container">
+    <span class="pill-label">Data Marketplace</span>
+    <h1>แคตตาล็อกชุดข้อมูลกลโกง</h1>
+    <p>ชุดข้อมูลที่ผ่านการตรวจสอบโดยนักวิเคราะห์ พร้อมใช้เทรนโมเดล ทำวิจัย หรือสร้างระบบเตือนภัย</p>
+  </div><div class="deco">📦</div></section>
+  <section class="section"><div class="container">
+    <div class="row" style="margin-bottom:20px">
+      <span class="pill-label" style="margin:0">ชุดข้อมูลทั้งหมด</span><span class="spacer"></span>
+      <select id="catFilter" style="width:auto"></select>
+      <select id="licFilter" style="width:auto"><option value="">ทุก license</option><option value="commercial">commercial</option><option value="research">research</option></select>
+    </div>
+    <div class="grid c2" id="list"><div class="empty">กำลังโหลด...</div></div>
+  </div></section>
+</main>
+<div class="modal" id="detailModal"><div class="card"><div class="row"><span class="spacer"></span><button class="icon-btn" onclick="closeModal('detailModal')">✕</button></div><div id="detailBody"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/catalog.js"></script>
+<script>
+  renderFooter();
+  (async () => {
+    renderTopbar(null, { search: true });
+    if (!db) { showConfigNotice($('main')); return; }
+    const p = await getProfile();
+    if (p && !p.missing) renderTopbar(p, { search: true });
+    await loadCatalog();
+    fillCatalogFilters();
+    const draw = () => renderCatalog($('#list'));
+    draw();
+    $('#q').oninput = draw; $('#catFilter').onchange = draw; $('#licFilter').onchange = draw;
+  })();
+</script>
+</body>
+</html>

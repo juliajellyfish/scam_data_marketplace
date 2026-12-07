@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ผู้ดูแลระบบ | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="hero small"><div class="container">
+    <span class="pill-label">ผู้ดูแลระบบ</span>
+    <h1>ภาพรวมระบบ</h1>
+    <p>ดูตัวเลขสรุปทั้งระบบ อนุมัติเจ้าหน้าที่ เปลี่ยน role และจัดการหมวดกลโกง</p>
+  </div><div class="deco">⚙️</div></section>
+
+  <section class="section"><div class="container">
+    <div class="tabs">
+      <button class="active" data-tab="overview">ภาพรวม</button>
+      <button data-tab="people">ผู้ใช้ <span id="reqCount"></span></button>
+      <button data-tab="categories">หมวดกลโกง</button>
+    </div>
+
+    <!-- 1) ภาพรวม: อ่านจาก SQL view (sql/marketplace_dashboard_views.sql) -->
+    <section class="panel active" id="overview">
+      <div class="filter-row"><label for="oRange">ช่วงเวลากราฟรายเดือน</label>
+        <select id="oRange"><option value="6">6 เดือนล่าสุด</option><option value="12" selected>12 เดือนล่าสุด</option><option value="0">ทั้งหมด</option></select>
+        <span class="spacer"></span><button class="btn ghost sm" id="oReload">↻ โหลดใหม่</button></div>
+      <div id="overviewBody"><div class="empty">กำลังโหลด…</div></div>
+
+      <span class="pill-label">เข้าหน้าของแต่ละ role</span>
+      <div class="grid c4">
+        <a class="card role-card" style="min-height:0;padding:22px" href="surveyor.html"><div class="emoji">📝</div><b style="color:var(--navy);font-size:22px">เจ้าหน้าที่ลงพื้นที่</b><span class="muted">บันทึกรายงานภาคสนาม</span></a>
+        <a class="card role-card" style="min-height:0;padding:22px" href="analyst.html"><div class="emoji">🔍</div><b style="color:var(--navy);font-size:22px">นักวิเคราะห์</b><span class="muted">ตรวจรายงาน ชุดข้อมูล ยอดขาย บทความ</span></a>
+        <a class="card role-card" style="min-height:0;padding:22px" href="client.html"><div class="emoji">💼</div><b style="color:var(--navy);font-size:22px">ลูกค้าองค์กร</b><span class="muted">ซื้อ ดาวน์โหลด API key</span></a>
+        <a class="card role-card alt" style="min-height:0;padding:22px" href="catalog.html"><div class="emoji">📦</div><b style="font-size:22px">แคตตาล็อก</b><span style="color:#D6E8FF">มุมมองสาธารณะ</span></a>
+      </div>
+    </section>
+
+    <!-- 2) ผู้ใช้ -->
+    <section class="panel" id="people">
+      <!-- คำขอสมัครเป็นเจ้าหน้าที่ (สมัครที่หน้า login แล้วเลือก เจ้าหน้าที่ลงพื้นที่ / นักวิเคราะห์) -->
+      <div id="requests" style="margin-bottom:32px"></div>
+      <div class="row" style="margin-bottom:12px"><span class="pill-label" style="margin:0">จัดการผู้ใช้</span><span class="spacer"></span>
+        <input class="input" id="uq" placeholder="ค้นหาชื่อหรืออีเมล" style="max-width:280px">
+        <select id="uRole" style="width:auto"><option value="">ทุก role</option><option>admin</option><option>analyst</option><option>client</option><option>surveyor</option><option>user</option></select></div>
+      <div class="table-wrap" id="userTable"></div>
+      <p class="muted" style="font-size:15px">"ล็อกอินได้" = แถวนี้ผูกกับบัญชีใน Supabase Auth แล้ว (มี auth_id) ถ้ายังไม่ผูก ต้องสร้างบัญชีใน Authentication ด้วยอีเมลเดียวกัน</p>
+    </section>
+
+    <!-- 3) หมวดกลโกง (CRUD) -->
+    <section class="panel" id="categories">
+      <div class="row" style="margin-bottom:14px"><span class="muted">หมวดที่มีรายงานหรือชุดข้อมูลใช้อยู่ลบไม่ได้ (แก้ชื่อได้)</span><span class="spacer"></span>
+        <button class="btn" id="newCat">+ เพิ่มหมวด</button></div>
+      <div class="table-wrap" id="catTable"><div class="empty">กำลังโหลด…</div></div>
+      <div id="catSrc"></div>
+    </section>
+  </div></section>
+</main>
+
+<!-- เพิ่ม/แก้หมวด -->
+<div class="modal" id="catModal"><form class="card" id="catForm" style="width:min(560px,100%)">
+  <h3 id="catFormTitle">หมวดกลโกง</h3>
+  <div class="field"><label for="cName">ชื่อหมวด *</label><input class="input" id="cName" required maxlength="100"></div>
+  <div class="field"><label for="cDesc">คำอธิบาย</label><textarea id="cDesc" maxlength="500" placeholder="อธิบายสั้น ๆ ว่ากลโกงแบบนี้เป็นอย่างไร"></textarea></div>
+  <div class="row"><span class="spacer"></span><button type="button" class="btn ghost" onclick="closeModal('catModal')">ยกเลิก</button><button class="btn">บันทึก</button></div>
+</form></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/fields.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../assets/dash.js"></script>
+<script>
+let me, users = [], cats, catRows = [];
+const ROLES = ['admin', 'analyst', 'client', 'surveyor', 'user'];
+
+// ข้อมูลดิบ ใช้เฉพาะตอนยังไม่ได้รัน SQL view (โหลดครั้งเดียว)
+let baseP;
+const base = () => baseP ??= (async () => {
+  const [r, p, d] = await Promise.all([
+    db.from('scam_reports').select('report_id, category_id, status, loss_amount, incident_date, created_at, source_type, consent_to_share, tactics'),
+    db.from('marketplace_purchases').select('purchase_id, client_user_id, dataset_id, purchase_date, price_paid, status'),
+    db.from('marketplace_datasets').select('dataset_id, dataset_title, category_id, price, is_published'),
+  ]);
+  return { reports: r.data || [], purchases: p.data || [], datasets: d.data || [], users, cats };
+})();
+
+// ================= 1) ภาพรวม =================
+const VIEWS_OVERVIEW = ['v_report_kpi', 'v_sales_kpi', 'v_users_by_role', 'v_reports_monthly', 'v_sales_monthly', 'v_sales_by_dataset', 'v_report_by_category'];
+async function drawOverview() {
+  try {
+    const [rk, sk, roles, monthly, sMonthly, byDs, byCat, dsCount] = await Promise.all([
+      ...VIEWS_OVERVIEW.map((v) => viewOr(v, base)),
+      db.from('marketplace_datasets').select('is_published'),
+    ]);
+    const r = rk[0] || {}, s = sk[0] || {}, range = +$('#oRange').value;
+    const totalUsers = roles.reduce((n, x) => n + Number(x.total_users), 0);
+    const reqs = roles.reduce((n, x) => n + Number(x.pending_requests || 0), 0);
+    const ds = dsCount.data || [];
+    $('#overviewBody').innerHTML = missingNotice(VIEWS_OVERVIEW) + `<div class="grid c4" style="margin-bottom:20px">${kpiTiles([
+        [num(totalUsers), 'ผู้ใช้ทั้งหมด', reqs ? `คำขอเป็นเจ้าหน้าที่รออนุมัติ ${num(reqs)}` : 'ไม่มีคำขอค้าง', 'blue'],
+        [num(r.total_reports), 'รายงานกลโกง', `รอตรวจ ${num(r.pending)} · ยืนยัน ${num(r.verified)}`],
+        [num(ds.length), 'ชุดข้อมูล', `เผยแพร่ ${num(ds.filter((d) => d.is_published).length)} ชุด`],
+        [moneyOr(s.revenue), 'รายได้รวม', `${num(s.paid_orders)} คำสั่งซื้อ · ลูกค้า ${num(s.clients)} ราย`]])}</div>
+      <div class="dash-grid">
+        ${chartCard('ผู้ใช้แยกตาม role', 'v_users_by_role', hbarChart(roles, { label: (x) => `${ROLE_TH[x.role] || x.role} (${x.role})`, value: (x) => +x.total_users,
+          tip: (x) => [`${num(x.total_users)} คน`, `ล็อกอินได้ ${num(x.can_login)}`, x.pending_requests ? `ขอเป็นเจ้าหน้าที่ ${num(x.pending_requests)}` : ''] }), 'คน')}
+        ${chartCard('รายงานรายเดือน', 'v_reports_monthly', colChart(fillMonths(monthly, range), { value: (x) => +(x.total_reports || 0),
+          tip: (x) => [`รายงาน ${num(x.total_reports || 0)}`, `ยืนยันแล้ว ${num(x.verified || 0)}`] }), 'นับตามวันที่เกิดเหตุ')}
+        ${chartCard('รายได้รายเดือน', 'v_sales_monthly', colChart(fillMonths(sMonthly, range), { value: (x) => +(x.revenue || 0), fmt: money,
+          tip: (x) => [`รายได้ ${money(x.revenue || 0)}`, `${num(x.orders || 0)} คำสั่งซื้อ`] }), 'บาท · ชำระแล้ว')}
+        ${chartCard('ชุดข้อมูลขายดี', 'v_sales_by_dataset', hbarChart(byDs, { label: (x) => x.dataset_title, value: (x) => +x.revenue, fmt: money, limit: 5,
+          tip: (x) => [`ขายได้ ${num(x.orders)} ครั้ง`, `รายได้ ${money(x.revenue)}`], empty: 'ยังไม่มียอดขาย' }), '5 อันดับแรก · บาท')}
+        <div class="card full chart-card"><div class="chart-head"><h4>สรุปตามหมวดกลโกง</h4><span class="muted">COUNT · SUM · AVG · MAX · MIN · STDDEV_POP (เงินคิดเฉพาะเคสที่ยืนยันแล้ว)</span></div>
+          <div class="table-wrap">${statTable(byCat.slice().sort((a, b) => b.total_reports - a.total_reports), [
+            ['หมวด', (x) => esc(x.category_name)], ['รายงาน', (x) => num(x.total_reports), 'num'], ['ยืนยัน', (x) => num(x.verified), 'num'],
+            ['ชุดข้อมูล', (x) => num(x.datasets), 'num'], ['รวม (SUM)', (x) => moneyOr(x.total_loss), 'num'], ['เฉลี่ย (AVG)', (x) => moneyOr(x.avg_loss), 'num'],
+            ['สูงสุด', (x) => moneyOr(x.max_loss), 'num'], ['ต่ำสุด', (x) => moneyOr(x.min_loss), 'num'], ['SD', (x) => moneyOr(x.sd_loss), 'num']])}</div>
+          ${srcNote('v_report_by_category')}</div>
+      </div>`;
+  } catch (e) { fail(e, 'โหลดภาพรวม'); }
+}
+
+// ================= 2) ผู้ใช้ =================
+async function loadUsers() {
+  // select * เผื่อมีคอลัมน์ใหม่ company_name / requested_role (หลังรัน sql/marketplace_form_update.sql)
+  const { data, error } = await db.from('users').select('*').order('id');
+  if (error) return fail(error, 'โหลดผู้ใช้');
+  users = data; drawRequests(); drawUsers();
+}
+
+// คำขอเป็นเจ้าหน้าที่: role ยังเป็น user จนกว่า admin จะอนุมัติ
+function drawRequests() {
+  const req = users.filter((u) => u.requested_role);
+  $('#reqCount').innerHTML = req.length ? `<span class="badge pending">${req.length}</span>` : '';
+  $('#requests').innerHTML = !req.length ? '' : `<span class="pill-label">คำขอเป็นเจ้าหน้าที่ (${req.length})</span>
+    <div class="table-wrap"><table><tr><th>ชื่อ</th><th>อีเมล</th><th>โทร</th><th>ขอเป็น</th><th>สมัครเมื่อ</th><th></th></tr>
+    ${req.map((u) => `<tr><td>${esc(u.full_name || '-')}</td><td>${esc(u.email)}</td><td>${esc(u.phone || '-')}</td>
+      <td><span class="badge pending">${esc(ROLE_TH[u.requested_role] || u.requested_role)}</span></td><td>${fdatetime(u.created_at)}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-approve="${u.id}">อนุมัติ</button> <button class="btn danger sm" data-deny="${u.id}">ปฏิเสธ</button></td></tr>`).join('')}</table></div>`;
+  $$('[data-approve]').forEach((b) => b.onclick = () => decide(+b.dataset.approve, true));
+  $$('[data-deny]').forEach((b) => b.onclick = () => decide(+b.dataset.deny, false));
+}
+async function decide(id, ok) {
+  const u = users.find((x) => x.id === id);
+  const role = ROLE_TH[u.requested_role] || u.requested_role;
+  const yes = ok
+    ? await confirmBox(`อนุมัติให้เป็น${role}?`, `${u.full_name || ''} ${u.email}`.trim(), { ok: 'อนุมัติ' })
+    : await confirmBox('ปฏิเสธคำขอ?', `${u.email} จะยังเป็นผู้ใช้ทั่วไป`, { ok: 'ปฏิเสธคำขอ', danger: true });
+  if (!yes) return;
+  const row = ok ? { role: u.requested_role, requested_role: null } : { requested_role: null };
+  const { error } = await db.from('users').update(row).eq('id', id);
+  if (error) return fail(error, ok ? 'อนุมัติ' : 'ปฏิเสธ');
+  Object.assign(u, row); toast(ok ? `อนุมัติแล้ว: ${u.email} เป็น${role}` : 'ปฏิเสธคำขอแล้ว');
+  drawRequests(); drawUsers();
+}
+function drawUsers() {
+  const q = $('#uq').value.trim().toLowerCase(), r = $('#uRole').value;
+  const list = users.filter((u) => (!r || u.role === r) && (!q || (u.email + ' ' + (u.full_name || '')).toLowerCase().includes(q)));
+  $('#userTable').innerHTML = `<table><tr><th>#</th><th>ชื่อ</th><th>อีเมล</th><th>โทร</th><th>ล็อกอินได้</th><th>role</th></tr>
+    ${list.map((u) => `<tr><td>${u.id}</td><td>${esc(u.full_name || '-')}${u.company_name ? `<br><span class="muted">${esc(u.company_name)}</span>` : ''}</td><td>${esc(u.email)}</td><td>${esc(u.phone || '-')}</td>
+      <td>${u.auth_id ? '✅' : '—'}</td>
+      <td><select data-uid="${u.id}" aria-label="role ของ ${esc(u.email)}" style="width:auto;padding:5px 12px" ${u.id === me.id ? 'disabled title="เปลี่ยน role ตัวเองไม่ได้"' : ''}>
+        ${ROLES.map((x) => `<option ${x === u.role ? 'selected' : ''} value="${x}">${x} · ${ROLE_TH[x]}</option>`).join('')}</select></td></tr>`).join('')}</table>`;
+  $$('[data-uid]').forEach((s) => s.onchange = async () => {
+    const u = users.find((x) => x.id === +s.dataset.uid);
+    if (!await confirmBox(`เปลี่ยน role เป็น ${ROLE_TH[s.value]}?`, `${u.email}: ${u.role} → ${s.value}`, { ok: 'เปลี่ยน role', danger: s.value === 'admin' })) { s.value = u.role; return; }
+    // ถ้ามีคำขอค้างอยู่ การตั้ง role เองถือว่าตัดสินคำขอแล้ว
+    const row = { role: s.value, ...(u.requested_role ? { requested_role: null } : {}) };
+    const { error } = await db.from('users').update(row).eq('id', u.id);
+    if (error) { s.value = u.role; return fail(error, 'เปลี่ยน role'); }
+    Object.assign(u, row); toast('เปลี่ยน role แล้ว'); drawRequests();
+  });
+}
+
+// ================= 3) หมวดกลโกง (เพิ่ม / แก้ / ลบ) =================
+async function loadCats() {
+  const [c, use] = await Promise.all([
+    db.from('scam_categories').select('*').order('id'),
+    viewOr('v_report_by_category', base).catch((e) => (fail(e, 'นับการใช้งานหมวด'), [])),
+  ]);
+  if (c.error) return fail(c.error, 'โหลดหมวด');
+  const by = Object.fromEntries(use.map((x) => [x.category_id, x]));
+  catRows = c.data.map((x) => ({ ...x, total_reports: +(by[x.id]?.total_reports || 0), datasets: +(by[x.id]?.datasets || 0) }));
+  cats = { list: catRows, map: Object.fromEntries(catRows.map((x) => [x.id, x.name])) };
+  $('#catTable').innerHTML = statTable(sortCats(catRows), [
+    ['#', (x) => x.id], ['ชื่อหมวด', (x) => `<b>${esc(x.name)}</b>`], ['คำอธิบาย', (x) => `<span class="muted">${esc(x.description || '-')}</span>`],
+    ['รายงาน', (x) => num(x.total_reports), 'num'], ['ชุดข้อมูล', (x) => num(x.datasets), 'num'],
+    ['', (x) => `<span style="white-space:nowrap"><button class="btn ghost sm" data-cedit="${x.id}">แก้ไข</button> ${x.total_reports || x.datasets
+      ? `<button class="btn danger sm" disabled title="มีรายงาน/ชุดข้อมูลใช้หมวดนี้อยู่">ลบ</button>` : `<button class="btn danger sm" data-cdel="${x.id}">ลบ</button>`}</span>`]]);
+  $('#catSrc').innerHTML = srcNote('v_report_by_category');
+  $$('[data-cedit]').forEach((b) => b.onclick = () => openCat(catRows.find((x) => x.id === +b.dataset.cedit)));
+  $$('[data-cdel]').forEach((b) => b.onclick = () => deleteCat(+b.dataset.cdel));
+}
+let editingCat = null;
+function openCat(c = null) {
+  editingCat = c;
+  $('#catFormTitle').textContent = c ? `แก้ไขหมวด #${c.id}` : 'เพิ่มหมวดกลโกง';
+  $('#cName').value = c?.name || ''; $('#cDesc').value = c?.description || '';
+  openModal('catModal'); $('#cName').focus();
+}
+$('#newCat').onclick = () => openCat();
+$('#catForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { name: $('#cName').value.trim(), description: $('#cDesc').value.trim() || null };
+  if (!row.name) return;
+  if (catRows.some((x) => x.id !== editingCat?.id && x.name.replace(/\s/g, '') === row.name.replace(/\s/g, ''))) return toast('มีหมวดชื่อนี้อยู่แล้ว', true);
+  const { data, error } = editingCat
+    ? await db.from('scam_categories').update(row).eq('id', editingCat.id).select('id')
+    : await db.from('scam_categories').insert({ ...row, created_at: new Date().toISOString() }).select('id');
+  if (error) return fail(error, 'บันทึกหมวด');
+  if (!data?.length) return toast('บันทึกไม่สำเร็จ: ยังไม่มีสิทธิ์แก้หมวด ให้รัน sql/marketplace_dashboard_views.sql ก่อน', true);
+  closeModal('catModal'); toast(editingCat ? 'แก้ไขหมวดแล้ว' : `เพิ่มหมวด "${row.name}" แล้ว`); loadCats();
+};
+async function deleteCat(id) {
+  const c = catRows.find((x) => x.id === id);
+  if (!await confirmBox(`ลบหมวด "${c.name}"?`, 'ลบแล้วกู้คืนไม่ได้', { ok: 'ลบหมวด', danger: true })) return;
+  const { data, error } = await db.from('scam_categories').delete().eq('id', id).select('id');
+  if (error) return fail(error, 'ลบหมวด');
+  if (!data?.length) return toast('ลบไม่สำเร็จ: ยังไม่มีสิทธิ์ลบหมวด ให้รัน sql/marketplace_dashboard_views.sql ก่อน', true);
+  toast(`ลบหมวด "${c.name}" แล้ว`); loadCats();
+}
+
+(async () => {
+  me = await requireRole(['admin']);
+  renderFooter();
+  $('#uq').oninput = drawUsers; $('#uRole').onchange = drawUsers;
+  $('#oRange').onchange = drawOverview; $('#oReload').onclick = () => { baseP = null; drawOverview(); };
+  setupTabs((t) => { if (t === 'overview') drawOverview(); if (t === 'categories') loadCats(); });
+  cats = await loadCategories();
+  await loadUsers();
+  drawOverview(); loadCats();
+})();
+</script>
+</body>
+</html>

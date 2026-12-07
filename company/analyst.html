@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>งานนักวิเคราะห์ | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="hero small"><div class="container">
+    <span class="pill-label">นักวิเคราะห์</span>
+    <h1>ตรวจรายงานและจัดชุดข้อมูล</h1>
+    <p>ยืนยันเคสที่แจ้งเข้ามา รวมเคสเป็นชุดข้อมูลเพื่อขาย ดูยอดขาย และเขียนบทความเตือนภัย</p>
+  </div><div class="deco">🔍</div></section>
+
+  <section class="section"><div class="container">
+    <div class="tabs">
+      <button class="active" data-tab="reports">ตรวจรายงาน</button>
+      <button data-tab="analysis">วิเคราะห์ข้อมูล</button>
+      <button data-tab="datasets">ชุดข้อมูล</button>
+      <button data-tab="sales">ยอดขาย</button>
+      <button data-tab="articles">บทความเตือนภัย</button>
+    </div>
+
+    <!-- 1) ตรวจรายงาน -->
+    <section class="panel active" id="reports">
+      <div class="grid c4" id="reportStats" style="margin-bottom:20px"></div>
+      <div class="row" style="margin-bottom:14px">
+        <select id="rStatus" style="width:auto"><option value="pending">รอตรวจ</option><option value="verified">ยืนยันแล้ว</option><option value="rejected">ไม่ผ่าน</option><option value="">ทั้งหมด</option></select>
+        <select id="rCat" style="width:auto"></select>
+        <select id="rSource" style="width:auto"><option value="">ทุกแหล่ง</option><option value="user_shared">ผู้ใช้แจ้งเอง</option><option value="field_survey">ลงพื้นที่</option></select>
+      </div>
+      <div class="table-wrap" id="reportTable"></div>
+    </section>
+
+    <!-- 1.5) วิเคราะห์ข้อมูล: อ่านจาก SQL view (sql/marketplace_dashboard_views.sql) -->
+    <section class="panel" id="analysis">
+      <div class="filter-row"><label for="aRange">ช่วงเวลากราฟรายเดือน</label>
+        <select id="aRange"><option value="6">6 เดือนล่าสุด</option><option value="12" selected>12 เดือนล่าสุด</option><option value="0">ทั้งหมด</option></select>
+        <span class="spacer"></span><button class="btn ghost sm" id="aReload">↻ โหลดใหม่</button></div>
+      <div id="analysisBody"><div class="empty">กำลังโหลด…</div></div>
+    </section>
+
+    <!-- 2) ชุดข้อมูล -->
+    <section class="panel" id="datasets">
+      <div class="row" style="margin-bottom:14px"><span class="muted">ชุดที่ยังไม่เผยแพร่จะไม่แสดงในแคตตาล็อก</span><span class="spacer"></span><button class="btn" id="newDs">+ สร้างชุดข้อมูล</button></div>
+      <div class="table-wrap" id="dsTable"></div>
+    </section>
+
+    <!-- 3) ยอดขาย -->
+    <section class="panel" id="sales">
+      <div class="filter-row"><label for="sRange">ช่วงเวลากราฟรายเดือน</label>
+        <select id="sRange"><option value="6">6 เดือนล่าสุด</option><option value="12" selected>12 เดือนล่าสุด</option><option value="0">ทั้งหมด</option></select>
+        <span class="spacer"></span><button class="btn ghost sm" id="sReload">↻ โหลดใหม่</button></div>
+      <div id="salesBody"><div class="empty">กำลังโหลด…</div></div>
+      <span class="pill-label">คำสั่งซื้อล่าสุด</span>
+      <div class="table-wrap" id="recentTable"></div>
+    </section>
+
+    <!-- 4) บทความ -->
+    <section class="panel" id="articles">
+      <div class="grid two-col">
+        <form class="card" id="artForm">
+          <span class="pill-label">เขียนบทความใหม่</span>
+          <div class="field"><label>หัวข้อ *</label><input class="input" id="aTitle" required></div>
+          <div class="field"><label>หมวด</label><select id="aCat"></select></div>
+          <div class="field"><label>เนื้อหา *</label><textarea id="aContent" required style="min-height:180px"></textarea></div>
+          <button class="btn navy block">เผยแพร่บทความ</button>
+        </form>
+        <div id="artList" class="grid"></div>
+      </div>
+    </section>
+  </div></section>
+</main>
+
+<!-- รายละเอียดรายงาน -->
+<div class="modal" id="reportModal"><div class="card"><div class="row"><span class="spacer"></span><button class="icon-btn" onclick="closeModal('reportModal')">✕</button></div><div id="reportBody"></div></div></div>
+
+<!-- สร้าง/แก้ชุดข้อมูล -->
+<div class="modal" id="dsModal"><form class="card" id="dsForm" style="width:min(640px,100%)">
+  <h3 id="dsFormTitle">ชุดข้อมูล</h3>
+  <div class="form-grid">
+    <div class="field full"><label>ชื่อชุดข้อมูล *</label><input class="input" id="dTitle" required></div>
+    <div class="field full"><label>หมวดกลโกง *</label><select id="dCat" required></select></div>
+    <div class="field full"><label>คำอธิบาย</label><textarea id="dDesc"></textarea></div>
+    <div class="field"><label>รูปแบบไฟล์</label><select id="dFmt"><option>CSV</option><option>JSON</option></select></div>
+    <div class="field"><label>License</label><select id="dLic"><option>commercial</option><option>research</option></select></div>
+    <div class="field"><label>ราคา (บาท) *</label><input class="input" id="dPrice" type="number" min="0" step="0.01" required></div>
+    <div class="field"><label>เวอร์ชัน</label><input class="input" id="dVer" value="v1.0"></div>
+    <label class="check field full"><input type="checkbox" id="dPub"> เผยแพร่ในแคตตาล็อก</label>
+  </div>
+  <div class="row"><span class="spacer"></span><button type="button" class="btn ghost" onclick="closeModal('dsModal')">ยกเลิก</button><button class="btn">บันทึก</button></div>
+</form></div>
+
+<!-- เลือกเคสเข้าชุดข้อมูล -->
+<div class="modal" id="recModal"><div class="card" style="width:min(1000px,100%)">
+  <div class="row"><h3 id="recTitle" style="margin:0"></h3><span class="spacer"></span><button class="icon-btn" onclick="closeModal('recModal')">✕</button></div>
+  <p class="muted">แสดงเฉพาะเคสหมวดเดียวกันที่ "ยืนยันแล้ว" และ "ผู้แจ้งยินยอม" (ลูกค้าจะเห็นเฉพาะเคสแบบนี้เท่านั้น)</p>
+  <div class="table-wrap" id="recTable"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/fields.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../assets/dash.js"></script>
+<script>
+let me, cats, reports = [], datasets = [], records = [], purchases = [], payments = [], reviews = [], articles = [], users = {};
+
+// ================= 1) รายงาน =================
+async function loadReports() {
+  const [r, e] = await Promise.all([
+    // select * เพื่อให้ได้คอลัมน์ใหม่ (category_other, scammer_bank) ถ้ารัน SQL อัปเดตแล้ว
+    db.from('scam_reports').select('*').order('created_at', { ascending: false }),
+    db.from('scam_evidences').select('report_id, file_path, file_type'),
+  ]);
+  if (r.error) return fail(r.error, 'โหลดรายงาน');
+  reports = r.data; reports.forEach((x) => x.evidences = (e.data || []).filter((v) => v.report_id === x.report_id));
+  drawReports();
+}
+function drawReports() {
+  const c = (s) => reports.filter((r) => r.status === s).length;
+  $('#reportStats').innerHTML = [['blue', c('pending'), 'รอตรวจ'], ['', c('verified'), 'ยืนยันแล้ว'], ['', c('rejected'), 'ไม่ผ่าน'], ['', money(reports.filter((r) => r.status === 'verified').reduce((s, r) => s + Number(r.loss_amount || 0), 0)), 'ความเสียหายรวม (ยืนยันแล้ว)']]
+    .map(([k, n, l]) => `<div class="stat ${k}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  const st = $('#rStatus').value, ct = $('#rCat').value, sc = $('#rSource').value;
+  const list = reports.filter((r) => (!st || r.status === st) && (!ct || String(r.category_id) === ct) && (!sc || r.source_type === sc));
+  $('#reportTable').innerHTML = list.length ? `<table><tr><th>#</th><th>หมวด</th><th>รายละเอียด</th><th class="num">ความเสียหาย</th><th>แหล่ง</th><th>ยินยอม</th><th>สถานะ</th><th></th></tr>
+    ${list.map((r) => `<tr><td>${r.report_id}</td><td>${esc(cats.map[r.category_id] || '')}${r.category_other ? `<br><span class="muted">${esc(r.category_other)}</span>` : ''}</td>
+      <td class="clip">${r.ai_drafted ? '<span class="badge">🤖 AI ร่าง</span> ' : ''}<a href="#" data-open="${r.report_id}">${esc(r.description.slice(0, 90))}${r.description.length > 90 ? '…' : ''}</a>${(r.tactics || []).length ? `<div class="row" style="gap:6px;margin-top:6px">${r.tactics.map((t) => `<span class="badge">${esc(t)}</span>`).join('')}</div>` : ''}</td>
+      <td class="num">${money(r.loss_amount)}</td><td>${r.source_type === 'field_survey' ? 'ลงพื้นที่' : 'แจ้งเอง'}</td>
+      <td>${r.consent_to_share ? '✅' : '🚫'}</td><td>${badge(r.status)}</td>
+      <td style="white-space:nowrap">${r.status !== 'verified' ? `<button class="btn sm" data-set="verified" data-id="${r.report_id}">ยืนยัน</button> ` : ''}${r.status !== 'rejected' ? `<button class="btn danger sm" data-set="rejected" data-id="${r.report_id}">ไม่ผ่าน</button>` : ''}</td></tr>`).join('')}</table>`
+    : '<div class="empty">ไม่มีรายงานในเงื่อนไขนี้</div>';
+  $$('[data-set]').forEach((b) => b.onclick = () => setStatus(+b.dataset.id, b.dataset.set));
+  $$('[data-open]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openReport(+a.dataset.open); });
+}
+function openReport(id) {
+  const r = reports.find((x) => x.report_id === id);
+  const moveOpts = sortCats(cats.list).map((c) => `<option value="${c.id}" ${c.id === r.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  $('#reportBody').innerHTML = `<div class="row"><span class="pill-label">${esc(cats.map[r.category_id] || '')}</span><span class="spacer"></span>${badge(r.status)}</div>
+    <h3>รายงาน #${r.report_id} ${r.ai_drafted ? '<span class="badge">🤖 AI ร่างจากเรื่องเล่า</span>' : ''}</h3>
+    ${r.category_other ? `<p class="notice" style="margin:0 0 10px">ผู้บันทึกระบุประเภทเอง: <b>${esc(r.category_other)}</b> ถ้าตรงกับหมวดที่มีอยู่ ย้ายหมวดด้านล่างได้</p>` : ''}
+    <p>${esc(r.description)}</p>${(r.tactics || []).length ? `<div class="row" style="gap:6px;margin-top:6px">${r.tactics.map((t) => `<span class="badge">${esc(t)}</span>`).join('')}</div>` : ''}
+    <ul class="meta"><li data-i="📅">เกิดเหตุ ${fdatetime(r.incident_date)} · แจ้งเมื่อ ${fdatetime(r.created_at)}</li>
+      <li data-i="💸">${money(r.loss_amount)}</li><li data-i="📞">${esc(r.scammer_phone || '-')}</li><li data-i="🏦">${r.scammer_bank ? esc(bankName(r.scammer_bank)) + ' ' : ''}${esc(r.scammer_account_no || '-')}</li>
+      <li data-i="👤">${esc(users[r.user_id] || 'ผู้ใช้ #' + r.user_id)} · ${r.source_type === 'field_survey' ? 'ลงพื้นที่' : 'แจ้งเอง'} · ${r.consent_to_share ? 'ยินยอม' : 'ไม่ยินยอม'}</li></ul>
+    <h4>หลักฐาน (${r.evidences.length})</h4>${r.evidences.length ? '<ul>' + r.evidences.map((v) => `<li>${esc(v.file_type)}: <code>${esc(v.file_path)}</code></li>`).join('') + '</ul>' : '<p class="muted">ไม่มี</p>'}
+    <div class="row" style="margin:14px 0"><label for="moveCat" style="margin:0">หมวด</label><select id="moveCat" style="width:auto;max-width:100%">${moveOpts}</select>
+      <button class="btn ghost sm" onclick="moveCategory(${id})">ย้ายหมวด</button></div>
+    <div class="row"><span class="spacer"></span>${r.status !== 'rejected' ? `<button class="btn danger" onclick="setStatus(${id},'rejected').then((ok)=>ok&&closeModal('reportModal'))">ไม่ผ่าน</button>` : ''}${r.status !== 'verified' ? `<button class="btn" onclick="setStatus(${id},'verified').then((ok)=>ok&&closeModal('reportModal'))">ยืนยัน</button>` : ''}</div>`;
+  openModal('reportModal');
+}
+async function setStatus(id, status) {
+  // "ไม่ผ่าน" ถามก่อน เพราะปุ่มอยู่ติดกับ "ยืนยัน" กดพลาดง่าย
+  if (status === 'rejected' && !await confirmBox(`ตั้งรายงาน #${id} เป็น "ไม่ผ่าน"?`, 'รายงานนี้จะไม่ถูกนำไปใส่ชุดข้อมูล (เปลี่ยนกลับได้ภายหลัง)', { ok: 'ตั้งเป็นไม่ผ่าน', danger: true })) return false;
+  const { error } = await db.from('scam_reports').update({ status }).eq('report_id', id);
+  if (error) { fail(error, 'อัปเดตสถานะ'); return false; }
+  toast(status === 'verified' ? `ยืนยันรายงาน #${id} แล้ว` : `ตั้งรายงาน #${id} เป็นไม่ผ่านแล้ว`);
+  const r = reports.find((x) => x.report_id === id); r.status = status; drawReports();
+  return true;
+}
+// ย้ายหมวด (ใช้กับรายงานที่ผู้บันทึกเลือก "อื่น ๆ" แล้วพิมพ์ประเภทเอง)
+async function moveCategory(id) {
+  const r = reports.find((x) => x.report_id === id), to = +$('#moveCat').value;
+  if (to === r.category_id) return toast('หมวดเดิมอยู่แล้ว');
+  const row = { category_id: to };
+  if (isOtherCat(cats.map[to])) {
+    const other = await promptBox('ระบุประเภทกลโกง', r.category_other || '', { label: 'หมวด "อื่น ๆ" ต้องบอกว่าเป็นกลโกงแบบไหน', placeholder: 'เช่น หลอกให้ลงทุนคริปโต' });
+    if (!other?.trim()) return;
+    row.category_other = other.trim().slice(0, 100);
+  } else if (r.category_other) row.category_other = null;
+  const { error } = await db.from('scam_reports').update(row).eq('report_id', id);
+  if (error) return fail(error, 'ย้ายหมวด');
+  Object.assign(r, row); toast(`ย้ายรายงาน #${id} ไปหมวด "${cats.map[to]}" แล้ว`);
+  drawReports(); openReport(id);
+}
+
+// ================= 2) ชุดข้อมูล =================
+async function loadDatasets() {
+  const [d, r] = await Promise.all([
+    db.from('marketplace_datasets').select('*').order('created_at', { ascending: false }),
+    db.from('marketplace_dataset_records').select('dataset_id, report_id'),
+  ]);
+  if (d.error) return fail(d.error, 'โหลดชุดข้อมูล');
+  datasets = d.data; records = r.data || []; drawDatasets();
+}
+function drawDatasets() {
+  $('#dsTable').innerHTML = `<table><tr><th>#</th><th>ชื่อ</th><th>หมวด</th><th>ไฟล์</th><th>License</th><th class="num">ราคา</th><th class="num">เคส</th><th>เผยแพร่</th><th></th></tr>
+    ${datasets.map((d) => `<tr><td>${d.dataset_id}</td><td><b>${esc(d.dataset_title)}</b><br><span class="muted">${esc(d.version || '')}</span></td>
+      <td>${esc(cats.map[d.category_id] || '')}</td><td>${esc(d.file_format)}</td><td>${esc(d.license_type)}</td><td class="num">${money(d.price)}</td>
+      <td class="num">${records.filter((r) => r.dataset_id === d.dataset_id).length}</td>
+      <td>${d.is_published ? '<span class="badge on">เผยแพร่</span>' : '<span class="badge pending">ฉบับร่าง</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn sky sm" data-rec="${d.dataset_id}">เลือกเคส</button> <button class="btn ghost sm" data-edit="${d.dataset_id}">แก้ไข</button> <button class="btn sm" data-pub="${d.dataset_id}">${d.is_published ? 'ซ่อน' : 'เผยแพร่'}</button> <button class="btn danger sm" data-del="${d.dataset_id}">ลบ</button></td></tr>`).join('')}</table>`;
+  $$('[data-edit]').forEach((b) => b.onclick = () => openDs(datasets.find((d) => d.dataset_id === +b.dataset.edit)));
+  $$('[data-pub]').forEach((b) => b.onclick = () => togglePub(+b.dataset.pub));
+  $$('[data-rec]').forEach((b) => b.onclick = () => openRecords(+b.dataset.rec));
+  $$('[data-del]').forEach((b) => b.onclick = () => deleteDs(+b.dataset.del));
+}
+// ลบชุดข้อมูล: ห้ามลบชุดที่มีคนซื้อแล้ว (ลูกค้ายังต้องดาวน์โหลดได้) ให้ "ซ่อน" แทน
+async function deleteDs(id) {
+  const d = datasets.find((x) => x.dataset_id === id);
+  const sold = purchases.filter((p) => p.dataset_id === id).length;
+  if (sold) return toast(`ลบไม่ได้: ชุดนี้มีคำสั่งซื้อแล้ว ${sold} รายการ ให้กด "ซ่อน" แทน`, true);
+  const n = records.filter((r) => r.dataset_id === id).length;
+  if (!await confirmBox(`ลบชุดข้อมูล "${d.dataset_title}"?`, `${n ? `เคส ${n} รายการจะถูกเอาออกจากชุด (ตัวรายงานยังอยู่) ` : ''}ลบแล้วกู้คืนไม่ได้`, { ok: 'ลบชุดข้อมูล', danger: true })) return;
+  const del = () => db.from('marketplace_datasets').delete().eq('dataset_id', id).select('dataset_id');
+  let { data, error } = await del();
+  if (error?.code === '23503') {   // ยังมีเคสผูกอยู่ (FK ไม่ได้ตั้ง cascade) => เอาเคสออกก่อนแล้วลบใหม่
+    const r = await db.from('marketplace_dataset_records').delete().eq('dataset_id', id);
+    if (r.error) return fail(r.error, 'ลบชุดข้อมูล');
+    ({ data, error } = await del());
+  }
+  if (error) return fail(error, 'ลบชุดข้อมูล');
+  if (!data?.length) return toast('ลบไม่สำเร็จ: ยังไม่มีสิทธิ์ลบ ให้รัน sql/marketplace_dashboard_views.sql ใน Supabase ก่อน', true);
+  toast(`ลบ "${d.dataset_title}" แล้ว`); loadDatasets();
+}
+
+// ================= 1.5) วิเคราะห์ข้อมูล (SQL view) =================
+async function drawAnalysis() {
+  const base = { reports, cats, datasets, records };
+  try {
+    const [kpi, byCat, monthly, tactics] = await Promise.all(
+      ['v_report_kpi', 'v_report_by_category', 'v_reports_monthly', 'v_tactic_summary'].map((v) => viewOr(v, base)));
+    const k = kpi[0] || {}, months = fillMonths(monthly, +$('#aRange').value);
+    const catRows = byCat.slice().sort((a, b) => b.total_reports - a.total_reports);
+    $('#analysisBody').innerHTML = missingNotice(['v_report_kpi', 'v_report_by_category', 'v_reports_monthly', 'v_tactic_summary']) + `<div class="grid c4" style="margin-bottom:20px">${kpiTiles([
+        [num(k.total_reports), 'รายงานทั้งหมด', `รอตรวจ ${num(k.pending)} · ไม่ผ่าน ${num(k.rejected)}`, 'blue'],
+        [num(k.verified), 'ยืนยันแล้ว', `ลงพื้นที่ ${num(k.field_reports)} · ยินยอมให้ใช้ ${num(k.consented)}`],
+        [moneyOr(k.total_loss), 'ความเสียหายรวม', 'SUM เฉพาะเคสที่ยืนยันแล้ว'],
+        [moneyOr(k.avg_loss), 'เสียหายเฉลี่ยต่อเคส', `SD ${moneyOr(k.sd_loss)} · สูงสุด ${moneyOr(k.max_loss)}`]])}</div>
+      <div class="dash-grid">
+        ${chartCard('รายงานแยกตามหมวด', 'v_report_by_category', hbarChart(byCat, { label: (r) => r.category_name, value: (r) => +r.total_reports,
+          tip: (r) => [`รายงาน ${num(r.total_reports)} · ยืนยัน ${num(r.verified)}`, `เสียหายรวม ${moneyOr(r.total_loss)}`, `เฉลี่ย ${moneyOr(r.avg_loss)}`] }), 'จำนวนรายงานทุกสถานะ')}
+        ${chartCard('รายงานรายเดือน', 'v_reports_monthly', colChart(months, { value: (r) => +(r.total_reports || 0),
+          tip: (r) => [`รายงาน ${num(r.total_reports || 0)}`, `ยืนยันแล้ว ${num(r.verified || 0)}`] }), 'นับตามวันที่เกิดเหตุ')}
+        ${chartCard('ความเสียหายรายเดือน', 'v_reports_monthly', colChart(months, { value: (r) => +(r.total_loss || 0), fmt: money,
+          tip: (r) => [`เสียหาย ${money(r.total_loss || 0)}`, `จาก ${num(r.verified || 0)} เคสที่ยืนยัน`] }), 'บาท · เฉพาะเคสที่ยืนยันแล้ว')}
+        ${chartCard('กลวิธีที่พบบ่อย', 'v_tactic_summary', hbarChart(tactics, { label: (r) => r.tactic, value: (r) => +r.total_reports,
+          tip: (r) => [`พบใน ${num(r.total_reports)} รายงาน`], empty: 'ยังไม่มีรายงานที่ระบุกลวิธี' }), '10 อันดับแรก')}
+        <div class="card full chart-card"><div class="chart-head"><h4>สรุปความเสียหายตามหมวด</h4><span class="muted">COUNT · SUM · AVG · MAX · MIN · STDDEV_POP (เงินคิดเฉพาะเคสที่ยืนยันแล้ว)</span></div>
+          <div class="table-wrap">${statTable(catRows, [
+            ['หมวด', (r) => esc(r.category_name)], ['รายงาน', (r) => num(r.total_reports), 'num'], ['ยืนยัน', (r) => num(r.verified), 'num'],
+            ['รอตรวจ', (r) => num(r.pending), 'num'], ['รวม (SUM)', (r) => moneyOr(r.total_loss), 'num'], ['เฉลี่ย (AVG)', (r) => moneyOr(r.avg_loss), 'num'],
+            ['สูงสุด', (r) => moneyOr(r.max_loss), 'num'], ['ต่ำสุด', (r) => moneyOr(r.min_loss), 'num'], ['SD', (r) => moneyOr(r.sd_loss), 'num']])}</div>
+          ${srcNote('v_report_by_category')}</div>
+      </div>`;
+  } catch (e) { fail(e, 'โหลดแดชบอร์ด'); }
+}
+let editing = null;
+function openDs(d = null) {
+  editing = d;
+  $('#dsFormTitle').textContent = d ? 'แก้ไขชุดข้อมูล' : 'สร้างชุดข้อมูลใหม่';
+  $('#dTitle').value = d?.dataset_title || ''; $('#dCat').value = d?.category_id || '';
+  $('#dDesc').value = d?.description || ''; $('#dFmt').value = d?.file_format || 'CSV';
+  $('#dLic').value = d?.license_type || 'commercial'; $('#dPrice').value = d?.price ?? '';
+  $('#dVer').value = d?.version || 'v1.0'; $('#dPub').checked = !!d?.is_published;
+  openModal('dsModal');
+}
+$('#newDs').onclick = () => openDs();
+$('#dsForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { dataset_title: $('#dTitle').value.trim(), category_id: +$('#dCat').value, description: $('#dDesc').value.trim(),
+    file_format: $('#dFmt').value, license_type: $('#dLic').value, price: +$('#dPrice').value, version: $('#dVer').value.trim(), is_published: $('#dPub').checked };
+  const { error } = editing
+    ? await db.from('marketplace_datasets').update(row).eq('dataset_id', editing.dataset_id)
+    : await db.from('marketplace_datasets').insert({ ...row, created_by: me.id, created_at: new Date().toISOString() });
+  if (error) return fail(error, 'บันทึกชุดข้อมูล');
+  closeModal('dsModal'); toast('บันทึกแล้ว'); loadDatasets();
+};
+async function togglePub(id) {
+  const d = datasets.find((x) => x.dataset_id === id);
+  const { error } = await db.from('marketplace_datasets').update({ is_published: !d.is_published }).eq('dataset_id', id);
+  if (error) return fail(error, 'เปลี่ยนสถานะ');
+  d.is_published = !d.is_published; drawDatasets();
+}
+function openRecords(id) {
+  const d = datasets.find((x) => x.dataset_id === id);
+  const inSet = new Set(records.filter((r) => r.dataset_id === id).map((r) => r.report_id));
+  const cand = reports.filter((r) => r.category_id === d.category_id && r.status === 'verified' && r.consent_to_share);
+  $('#recTitle').textContent = `${d.dataset_title} (${inSet.size} เคส)`;
+  $('#recTable').innerHTML = cand.length ? `<table><tr><th>ในชุด</th><th>#</th><th>รายละเอียด</th><th class="num">ความเสียหาย</th><th>วันที่</th></tr>
+    ${cand.map((r) => `<tr><td><input type="checkbox" data-rid="${r.report_id}" ${inSet.has(r.report_id) ? 'checked' : ''}></td><td>${r.report_id}</td>
+      <td class="clip">${esc(r.description)}</td><td class="num">${money(r.loss_amount)}</td><td>${fdate(r.incident_date)}</td></tr>`).join('')}</table>`
+    : '<div class="empty">ยังไม่มีเคสที่ยืนยันแล้วและได้รับความยินยอมในหมวดนี้</div>';
+  $$('[data-rid]').forEach((c) => c.onchange = async () => {
+    const rid = +c.dataset.rid;
+    const { error } = c.checked
+      ? await db.from('marketplace_dataset_records').insert({ dataset_id: id, report_id: rid, added_at: new Date().toISOString() })
+      : await db.from('marketplace_dataset_records').delete().eq('dataset_id', id).eq('report_id', rid);
+    if (error) { c.checked = !c.checked; return fail(error, 'อัปเดตเคสในชุด'); }
+    if (c.checked) records.push({ dataset_id: id, report_id: rid });
+    else records = records.filter((r) => !(r.dataset_id === id && r.report_id === rid));
+    $('#recTitle').textContent = `${d.dataset_title} (${records.filter((r) => r.dataset_id === id).length} เคส)`;
+    drawDatasets();
+  });
+  openModal('recModal');
+}
+
+// ================= 3) ยอดขาย =================
+async function loadSales() {
+  const [p, pay, rv] = await Promise.all([
+    db.from('marketplace_purchases').select('purchase_id, client_user_id, dataset_id, purchase_date, price_paid, status').order('purchase_date', { ascending: false }),
+    db.from('marketplace_payments').select('purchase_id, amount, method, status'),
+    db.from('marketplace_dataset_reviews').select('dataset_id, rating'),
+  ]);
+  if (p.error) return fail(p.error, 'โหลดยอดขาย');
+  purchases = p.data; payments = pay.data || []; reviews = rv.data || []; drawSales();
+}
+async function drawSales() {
+  const title = (id) => datasets.find((d) => d.dataset_id === id)?.dataset_title || '#' + id;
+  const base = { purchases, datasets, records, reviews, cats };
+  try {
+    const [kpi, byDs, monthly] = await Promise.all(['v_sales_kpi', 'v_sales_by_dataset', 'v_sales_monthly'].map((v) => viewOr(v, base)));
+    const k = kpi[0] || {}, months = fillMonths(monthly, +$('#sRange').value);
+    const dsRows = byDs.slice().sort((a, b) => b.revenue - a.revenue);
+    $('#salesBody').innerHTML = missingNotice(['v_sales_kpi', 'v_sales_by_dataset', 'v_sales_monthly']) + `<div class="grid c4" style="margin-bottom:20px">${kpiTiles([
+        [moneyOr(k.revenue), 'รายได้รวม', 'SUM คำสั่งซื้อที่ชำระแล้ว', 'blue'],
+        [num(k.paid_orders), 'คำสั่งซื้อที่ชำระแล้ว', `รอชำระ ${num(k.pending_orders)}`],
+        [num(k.clients), 'ลูกค้าที่ซื้อ', 'นับไม่ซ้ำ (COUNT DISTINCT)'],
+        [moneyOr(k.avg_order), 'เฉลี่ยต่อคำสั่งซื้อ', `ต่ำสุด ${moneyOr(k.min_order)} · สูงสุด ${moneyOr(k.max_order)}`]])}</div>
+      <div class="dash-grid">
+        ${chartCard('รายได้แยกตามชุดข้อมูล', 'v_sales_by_dataset', hbarChart(byDs, { label: (r) => r.dataset_title, value: (r) => +r.revenue, fmt: money,
+          tip: (r) => [`ขายได้ ${num(r.orders)} ครั้ง`, `รายได้ ${money(r.revenue)}`, r.avg_rating != null ? `คะแนนรีวิว ${num(r.avg_rating)}/5` : 'ยังไม่มีรีวิว'],
+          empty: 'ยังไม่มียอดขาย' }), 'บาท · ชำระแล้ว')}
+        ${chartCard('รายได้รายเดือน', 'v_sales_monthly', colChart(months, { value: (r) => +(r.revenue || 0), fmt: money,
+          tip: (r) => [`รายได้ ${money(r.revenue || 0)}`, `${num(r.orders || 0)} คำสั่งซื้อ`] }), 'บาท · ตามวันที่สั่งซื้อ')}
+        <div class="card full chart-card"><div class="chart-head"><h4>สรุปยอดขายตามชุดข้อมูล</h4><span class="muted">COUNT · SUM · AVG · MAX · MIN ของราคาที่ขายได้</span></div>
+          <div class="table-wrap">${statTable(dsRows, [
+            ['ชุดข้อมูล', (r) => `${esc(r.dataset_title)}${r.is_published ? '' : ' <span class="badge pending">ฉบับร่าง</span>'}`], ['หมวด', (r) => esc(r.category_name || '')],
+            ['เคส', (r) => num(r.records), 'num'], ['ขาย (ครั้ง)', (r) => num(r.orders), 'num'], ['รายได้ (SUM)', (r) => money(r.revenue), 'num'],
+            ['เฉลี่ย', (r) => moneyOr(r.avg_price), 'num'], ['สูงสุด', (r) => moneyOr(r.max_price), 'num'], ['ต่ำสุด', (r) => moneyOr(r.min_price), 'num'],
+            ['รีวิว', (r) => r.avg_rating != null ? `${num(r.avg_rating)} ★` : '–', 'num']])}</div>
+          ${srcNote('v_sales_by_dataset')}</div>
+      </div>`;
+  } catch (e) { fail(e, 'โหลดยอดขาย'); }
+  $('#recentTable').innerHTML = `<table><tr><th>#</th><th>วันที่</th><th>ลูกค้า</th><th>ชุดข้อมูล</th><th class="num">ราคา</th><th>ช่องทาง</th><th>สถานะ</th></tr>
+    ${purchases.slice(0, 15).map((p) => { const pm = payments.find((x) => x.purchase_id === p.purchase_id && x.status === 'success');
+      return `<tr><td>${p.purchase_id}</td><td>${fdate(p.purchase_date)}</td><td>${esc(users[p.client_user_id] || '#' + p.client_user_id)}</td><td>${esc(title(p.dataset_id))}</td>
+      <td class="num">${money(p.price_paid)}</td><td>${esc(pm?.method || '-')}</td><td>${badge(p.status)}</td></tr>`; }).join('')}</table>`;
+}
+
+// ================= 4) บทความ =================
+async function loadArticles() {
+  const { data, error } = await db.from('warning_articles').select('*').order('published_at', { ascending: false });
+  if (error) return fail(error, 'โหลดบทความ');
+  articles = data;
+  $('#artList').innerHTML = articles.map((a) => `<div class="card"><span class="badge">${esc(a.category || 'ทั่วไป')}</span>
+    <h3 style="margin:6px 0;color:var(--navy)">${esc(a.title)}</h3><p style="margin:0 0 6px">${esc(a.content)}</p>
+    <span class="muted" style="font-size:14px">${esc(users[a.author_id] || '')} · ${fdate(a.published_at)}</span></div>`).join('') || '<div class="empty card">ยังไม่มีบทความ</div>';
+}
+$('#artForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await db.from('warning_articles').insert({ author_id: me.id, title: $('#aTitle').value.trim(),
+    category: $('#aCat').value || null, content: $('#aContent').value.trim(), published_at: new Date().toISOString() });
+  if (error) return fail(error, 'เผยแพร่บทความ');
+  $('#artForm').reset(); toast('เผยแพร่บทความแล้ว'); loadArticles();
+};
+
+(async () => {
+  me = await requireRole(['analyst']);
+  renderFooter();
+  cats = await loadCategories();
+  const catOpts = sortCats(cats.list).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('#rCat').innerHTML = '<option value="">ทุกหมวด</option>' + catOpts;
+  $('#dCat').innerHTML = '<option value="">เลือกหมวด</option>' + catOpts;
+  $('#aCat').innerHTML = '<option value="">ทั่วไป</option>' + cats.list.map((c) => `<option>${esc(c.name)}</option>`).join('');
+  const u = await db.from('users').select('*');   // analyst/admin อ่าน users ได้ทุกคน (select * เผื่อมี company_name)
+  users = Object.fromEntries((u.data || []).map((x) => [x.id, x.company_name || x.full_name || x.email]));
+  ['#rStatus', '#rCat', '#rSource'].forEach((s) => $(s).onchange = drawReports);
+  setupTabs((t) => { if (t === 'analysis') drawAnalysis(); if (t === 'sales') drawSales(); });
+  $('#aRange').onchange = drawAnalysis; $('#aReload').onclick = () => loadReports().then(drawAnalysis);
+  $('#sRange').onchange = drawSales; $('#sReload').onclick = () => loadSales();
+  await Promise.all([loadReports(), loadDatasets()]);
+  loadSales(); loadArticles();
+})();
+</script>
+</body>
+</html>

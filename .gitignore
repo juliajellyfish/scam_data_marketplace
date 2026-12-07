@@ -1,0 +1,13 @@
+# secrets / local only
+*.env
+.env*
+chat-local.env
+supabase/.temp/
+.claude/
+node_modules/
+*.zip
+.DS_Store
+Thumbs.db
+
+# รหัสผ่านบัญชีทดสอบ (อย่าขึ้น git)
+*change_password*.sql

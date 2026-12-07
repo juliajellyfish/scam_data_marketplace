@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ไปเว็บเกม (game/) | Scam</title>
+<!-- ไฟล์นี้อยู่ในโฟลเดอร์ game/ เท่านั้น (ไม่ใช่หน้าแรก) ทำหน้าที่แค่พาไปเว็บเกมของเพื่อนตาม GAME_URL ใน assets/config.js -->
+</head>
+<body style="font-family:sans-serif;text-align:center;padding:60px">
+<p>กำลังไปที่เว็บเกม... ถ้าไม่ไปอัตโนมัติ <a id="go" href="../index.html">กดที่นี่</a></p>
+<script src="../assets/config.js"></script>
+<script>
+  var target = (typeof GAME_URL === 'string' && /^https?:\/\//.test(GAME_URL.trim())) ? GAME_URL.trim() : '../index.html';
+  document.getElementById('go').href = target;
+  location.replace(target);
+</script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ลูกค้าองค์กร | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="hero small"><div class="container">
+    <span class="pill-label">ลูกค้าองค์กร</span>
+    <h1 id="hello">สวัสดี</h1>
+    <p>ซื้อชุดข้อมูล ดูคำสั่งซื้อ ดาวน์โหลดข้อมูล และจัดการ API key ของคุณ</p>
+  </div><div class="deco">💼</div></section>
+
+  <section class="section"><div class="container">
+    <div class="grid c4" id="stats" style="margin-bottom:28px"></div>
+    <div class="tabs">
+      <button class="active" data-tab="shop">ซื้อชุดข้อมูล</button>
+      <button data-tab="orders">คำสั่งซื้อของฉัน</button>
+      <button data-tab="keys">API keys</button>
+      <button data-tab="logs">ประวัติการใช้งาน</button>
+    </div>
+
+    <section class="panel active" id="shop">
+      <div class="row" style="margin-bottom:16px">
+        <input class="input" id="q" placeholder="ค้นหาชุดข้อมูล" style="max-width:340px">
+        <select id="catFilter" style="width:auto"></select>
+        <select id="licFilter" style="width:auto"><option value="">ทุก license</option><option value="commercial">commercial</option><option value="research">research</option></select>
+      </div>
+      <div class="grid c2" id="shopList"></div>
+    </section>
+
+    <section class="panel" id="orders"><div id="orderList"></div></section>
+
+    <section class="panel" id="keys">
+      <div class="row" style="margin-bottom:16px">
+        <span class="muted">API key ใช้เรียกข้อมูลชุดที่ซื้อแล้วจากระบบของบริษัท ระบบเก็บเฉพาะค่า hash ของ key</span>
+        <span class="spacer"></span><button class="btn" id="newKey">+ สร้าง API key</button>
+      </div>
+      <div id="keyList"></div>
+    </section>
+
+    <section class="panel" id="logs"><div id="logList"></div></section>
+  </div></section>
+</main>
+
+<!-- ซื้อ -->
+<div class="modal" id="buyModal"><div class="card" style="width:min(520px,100%)">
+  <h3>ยืนยันการสั่งซื้อ</h3>
+  <div id="buyInfo"></div>
+  <div class="field"><label>ช่องทางชำระเงิน</label>
+    <select id="payMethod"><option value="promptpay">PromptPay</option><option value="bank_transfer">โอนผ่านธนาคาร</option><option value="card">บัตรเครดิต/เดบิต</option></select></div>
+  <p class="muted" style="font-size:15px">* ระบบจำลองการชำระเงิน: กดยืนยันแล้วถือว่าจ่ายสำเร็จ คำสั่งซื้อจะเปลี่ยนเป็น "ชำระแล้ว" และได้ license 1 ปี</p>
+  <div class="row"><span class="spacer"></span><button class="btn ghost" onclick="closeModal('buyModal')">ยกเลิก</button><button class="btn" id="confirmBuy">ยืนยันและชำระเงิน</button></div>
+</div></div>
+
+<!-- ดูข้อมูล -->
+<div class="modal" id="dataModal"><div class="card" style="width:min(1100px,100%)">
+  <div class="row"><h3 id="dataTitle" style="margin:0"></h3><span class="spacer"></span>
+    <button class="btn sm" id="dlBtn">⬇ ดาวน์โหลด CSV</button><button class="icon-btn" onclick="closeModal('dataModal')">✕</button></div>
+  <p class="muted" id="dataNote"></p>
+  <div class="table-wrap" id="dataTable"></div>
+</div></div>
+
+<!-- รีวิว -->
+<div class="modal" id="reviewModal"><div class="card" style="width:min(520px,100%)">
+  <h3>รีวิวชุดข้อมูล</h3><p id="reviewFor"></p>
+  <div class="field"><label>คะแนน</label><select id="rvRating"><option value="5">★★★★★ 5</option><option value="4">★★★★ 4</option><option value="3">★★★ 3</option><option value="2">★★ 2</option><option value="1">★ 1</option></select></div>
+  <div class="field"><label>ความคิดเห็น</label><textarea id="rvComment"></textarea></div>
+  <div class="row"><span class="spacer"></span><button class="btn ghost" onclick="closeModal('reviewModal')">ยกเลิก</button><button class="btn" id="saveReview">ส่งรีวิว</button></div>
+</div></div>
+
+<!-- key ใหม่ -->
+<div class="modal" id="keyModal"><div class="card" style="width:min(560px,100%)">
+  <h3>API key ใหม่</h3>
+  <p>คัดลอกเก็บไว้ตอนนี้เลย ระบบจะแสดง key เต็มแค่ครั้งเดียว</p>
+  <div class="keybox" id="keyValue"></div>
+  <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn ghost" id="copyKey">คัดลอก</button><button class="btn" onclick="closeModal('keyModal')">เสร็จแล้ว</button></div>
+</div></div>
+
+<div class="modal" id="detailModal"><div class="card"><div class="row"><span class="spacer"></span><button class="icon-btn" onclick="closeModal('detailModal')">✕</button></div><div id="detailBody"></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/catalog.js"></script>
+<script>
+let me, purchases = [], myReviews = [], keys = [], logs = [];
+const titleOf = (id) => CatalogState.datasets.find((d) => d.dataset_id === id)?.dataset_title || `ชุดข้อมูล #${id}`;
+const isActive = (p) => p.status === 'paid' && (!p.license_expires_at || new Date(p.license_expires_at) > new Date());
+
+async function loadMine() {
+  const [pu, rv, k, lg] = await Promise.all([
+    db.from('marketplace_purchases').select('purchase_id, dataset_id, purchase_date, price_paid, license_expires_at, status')
+      .eq('client_user_id', me.id).order('purchase_date', { ascending: false }),
+    db.from('marketplace_dataset_reviews').select('dataset_id, rating, comment').eq('user_id', me.id),
+    db.from('marketplace_api_keys').select('key_id, key_prefix, is_active, created_at, revoked_at').eq('user_id', me.id).order('created_at', { ascending: false }),
+    db.from('marketplace_download_logs').select('purchase_id, key_id, access_type, rows_returned, accessed_at').order('accessed_at', { ascending: false }).limit(200),
+  ]);
+  [pu, rv, k, lg].forEach((r) => r.error && fail(r.error, 'โหลดข้อมูล'));
+  purchases = pu.data || []; myReviews = rv.data || []; keys = k.data || []; logs = lg.data || [];
+}
+
+function drawStats() {
+  const paid = purchases.filter((p) => p.status === 'paid');
+  $('#stats').innerHTML = [
+    ['blue', paid.length, 'ชุดข้อมูลที่ซื้อแล้ว'],
+    ['', purchases.filter(isActive).length, 'license ที่ยังใช้งานได้'],
+    ['', money(paid.reduce((s, p) => s + Number(p.price_paid), 0)), 'ยอดใช้จ่ายรวม'],
+    ['', keys.filter((k) => k.is_active).length, 'API key ที่เปิดใช้'],
+  ].map(([c, n, l]) => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+}
+
+function drawShop() {
+  const owned = new Set(purchases.filter(isActive).map((p) => p.dataset_id));
+  const pending = new Set(purchases.filter((p) => p.status === 'pending').map((p) => p.dataset_id));
+  // ถ้ามีคำสั่งซื้อรอชำระอยู่แล้ว ให้จ่ายต่อจากอันเดิม ไม่สร้างคำสั่งซื้อซ้ำ
+  renderCatalog($('#shopList'), { owned, pending, onBuy: (d) => openBuy(d, pendingOf(d.dataset_id)) });
+}
+const pendingOf = (id) => purchases.find((p) => p.dataset_id === id && p.status === 'pending') || null;
+
+function drawOrders() {
+  if (!purchases.length) { $('#orderList').innerHTML = '<div class="empty">ยังไม่มีคำสั่งซื้อ</div>'; return; }
+  $('#orderList').innerHTML = `<div class="table-wrap"><table>
+    <tr><th>#</th><th>ชุดข้อมูล</th><th>วันที่สั่ง</th><th class="num">ราคา</th><th>สถานะ</th><th>license ถึง</th><th></th></tr>
+    ${purchases.map((p) => {
+      const rv = myReviews.find((r) => r.dataset_id === p.dataset_id);
+      let act = '';
+      if (p.status === 'pending') act = `<button class="btn sm" data-pay="${p.purchase_id}">ชำระเงิน</button> <button class="btn danger sm" data-cancel="${p.purchase_id}">ยกเลิก</button>`;
+      if (isActive(p)) act = `<button class="btn sm" data-view="${p.purchase_id}">ดูข้อมูล</button> ` +
+        (rv ? `<span class="muted">${stars(rv.rating)}</span>` : `<button class="btn sky sm" data-review="${p.dataset_id}">รีวิว</button>`);
+      else if (p.status === 'paid') act = '<span class="muted">license หมดอายุ</span>';
+      return `<tr><td>${p.purchase_id}</td><td>${esc(titleOf(p.dataset_id))}</td><td>${fdate(p.purchase_date)}</td>
+        <td class="num">${money(p.price_paid)}</td><td>${badge(p.status)}</td><td>${fdate(p.license_expires_at)}</td><td style="white-space:nowrap">${act}</td></tr>`;
+    }).join('')}</table></div>`;
+  $$('[data-pay]').forEach((b) => b.onclick = () => { const p = purchases.find((x) => x.purchase_id === +b.dataset.pay); openBuy(CatalogState.datasets.find((d) => d.dataset_id === p.dataset_id) || { dataset_id: p.dataset_id, dataset_title: titleOf(p.dataset_id), price: p.price_paid }, p); });
+  $$('[data-cancel]').forEach((b) => b.onclick = () => cancelOrder(+b.dataset.cancel));
+  $$('[data-view]').forEach((b) => b.onclick = () => viewData(purchases.find((x) => x.purchase_id === +b.dataset.view)));
+  $$('[data-review]').forEach((b) => b.onclick = () => openReview(+b.dataset.review));
+}
+
+function drawKeys() {
+  if (!keys.length) { $('#keyList').innerHTML = '<div class="empty">ยังไม่มี API key</div>'; return; }
+  $('#keyList').innerHTML = `<div class="table-wrap"><table><tr><th>Key</th><th>สร้างเมื่อ</th><th>สถานะ</th><th>ยกเลิกเมื่อ</th><th></th></tr>
+    ${keys.map((k) => `<tr><td><code>${esc(k.key_prefix)}…</code></td><td>${fdatetime(k.created_at)}</td>
+      <td>${k.is_active ? '<span class="badge on">ใช้งาน</span>' : '<span class="badge off">ยกเลิกแล้ว</span>'}</td><td>${fdatetime(k.revoked_at)}</td>
+      <td>${k.is_active ? `<button class="btn danger sm" data-revoke="${k.key_id}">ยกเลิก key</button>` : ''}</td></tr>`).join('')}</table></div>`;
+  $$('[data-revoke]').forEach((b) => b.onclick = () => revokeKey(+b.dataset.revoke));
+}
+
+function drawLogs() {
+  if (!logs.length) { $('#logList').innerHTML = '<div class="empty">ยังไม่มีประวัติการดาวน์โหลด</div>'; return; }
+  const ds = Object.fromEntries(purchases.map((p) => [p.purchase_id, titleOf(p.dataset_id)]));
+  const kp = Object.fromEntries(keys.map((k) => [k.key_id, k.key_prefix]));
+  $('#logList').innerHTML = `<div class="table-wrap"><table><tr><th>เวลา</th><th>ชุดข้อมูล</th><th>ช่องทาง</th><th>API key</th><th class="num">จำนวนแถว</th></tr>
+    ${logs.map((l) => `<tr><td>${fdatetime(l.accessed_at)}</td><td>${esc(ds[l.purchase_id] || '#' + l.purchase_id)}</td>
+      <td>${l.access_type === 'api' ? 'API' : 'ดาวน์โหลดจากเว็บ'}</td><td>${l.key_id ? '<code>' + esc(kp[l.key_id] || l.key_id) + '</code>' : '-'}</td><td class="num">${l.rows_returned ?? '-'}</td></tr>`).join('')}</table></div>`;
+}
+
+function drawAll() { drawStats(); drawShop(); drawOrders(); drawKeys(); drawLogs(); }
+async function refresh() { await loadMine(); drawAll(); }
+
+// ---------- ซื้อ + จ่าย ----------
+let buying = null;
+function openBuy(d, existing = null) {
+  buying = { d, existing };
+  $('#buyInfo').innerHTML = `<p><b>${esc(d.dataset_title)}</b><br><span class="price">${money(existing ? existing.price_paid : d.price)}</span></p>`;
+  openModal('buyModal');
+}
+$('#confirmBuy').onclick = async () => {
+  const { d, existing } = buying;
+  $('#confirmBuy').disabled = true;
+  try {
+    let purchase = existing;
+    if (!purchase) {
+      // 1) สร้างคำสั่งซื้อ สถานะ pending (RLS บังคับให้ลูกค้าสร้างได้แค่ pending)
+      const { data, error } = await db.from('marketplace_purchases').insert({
+        client_user_id: me.id, dataset_id: d.dataset_id, purchase_date: new Date().toISOString(),
+        price_paid: d.price, status: 'pending',
+      }).select().single();
+      if (error) return fail(error, 'สร้างคำสั่งซื้อ');
+      purchase = data;
+    }
+    // 2) บันทึกการจ่ายเงินสำเร็จ: trigger mark_purchase_paid จะเปลี่ยนคำสั่งซื้อเป็น paid + license 1 ปี
+    const { error: e2 } = await db.from('marketplace_payments').insert({
+      purchase_id: purchase.purchase_id, amount: purchase.price_paid, method: $('#payMethod').value,
+      status: 'success', paid_at: new Date().toISOString(),
+    });
+    if (e2) { await refresh(); return fail(e2, 'ชำระเงิน'); }
+    closeModal('buyModal'); toast('ชำระเงินสำเร็จ ดูข้อมูลได้ในแท็บคำสั่งซื้อ');
+    await refresh();
+  } finally { $('#confirmBuy').disabled = false; }
+};
+async function cancelOrder(id) {
+  if (!confirm('ยกเลิกคำสั่งซื้อนี้?')) return;
+  const { error } = await db.from('marketplace_purchases').update({ status: 'cancelled' }).eq('purchase_id', id);
+  if (error) return fail(error, 'ยกเลิก');
+  toast('ยกเลิกแล้ว'); refresh();
+}
+
+// ---------- ดูข้อมูล / ดาวน์โหลด ----------
+let currentRows = [], currentPurchase = null;
+async function viewData(p) {
+  const { data, error } = await db.rpc('get_dataset_rows', { p_dataset_id: p.dataset_id });
+  if (error) return fail(error, 'ดึงข้อมูล');
+  currentRows = data || []; currentPurchase = p;
+  $('#dataTitle').textContent = titleOf(p.dataset_id);
+  $('#dataNote').textContent = `${currentRows.length} เคส · ข้อมูลผู้แจ้งถูกปิดไว้ · license ถึง ${fdate(p.license_expires_at)}`;
+  $('#dataTable').innerHTML = currentRows.length ? `<table><tr><th>#</th><th>หมวด</th><th>วันที่เกิดเหตุ</th><th>รายละเอียด</th><th class="num">ความเสียหาย</th><th>เบอร์มิจฉาชีพ</th><th>บัญชีมิจฉาชีพ</th></tr>
+    ${currentRows.map((r) => `<tr><td>${r.report_id}</td><td>${esc(r.category)}</td><td>${fdate(r.incident_date)}</td><td class="clip">${esc(r.description)}</td>
+      <td class="num">${money(r.loss_amount)}</td><td>${esc(r.scammer_phone || '-')}</td><td>${esc(r.scammer_account_no || '-')}</td></tr>`).join('')}</table>`
+    : '<div class="empty">ชุดนี้ยังไม่มีเคสที่ยืนยันแล้ว</div>';
+  openModal('dataModal');
+}
+$('#dlBtn').onclick = async () => {
+  if (!currentRows.length) return toast('ไม่มีข้อมูลให้ดาวน์โหลด', true);
+  downloadCSV(currentRows, `dataset-${currentPurchase.dataset_id}.csv`);
+  // บันทึกประวัติการดาวน์โหลด
+  const { error } = await db.from('marketplace_download_logs').insert({
+    purchase_id: currentPurchase.purchase_id, key_id: null, access_type: 'download',
+    rows_returned: currentRows.length, accessed_at: new Date().toISOString(),
+  });
+  if (error) fail(error, 'บันทึกประวัติ'); else { await loadMine(); drawLogs(); }
+};
+
+// ---------- รีวิว ----------
+let reviewing = null;
+function openReview(datasetId) {
+  reviewing = datasetId; $('#reviewFor').textContent = titleOf(datasetId); $('#rvComment').value = '';
+  openModal('reviewModal');
+}
+$('#saveReview').onclick = async () => {
+  const { error } = await db.from('marketplace_dataset_reviews').insert({
+    dataset_id: reviewing, user_id: me.id, rating: +$('#rvRating').value,
+    comment: $('#rvComment').value.trim(), created_at: new Date().toISOString(),
+  });
+  if (error) return fail(error, 'ส่งรีวิว');
+  closeModal('reviewModal'); toast('ขอบคุณสำหรับรีวิว');
+  await loadCatalog(); await refresh();
+};
+
+// ---------- API keys ----------
+$('#newKey').onclick = async () => {
+  const rand = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const key = 'sk_live_' + rand;
+  const { error } = await db.from('marketplace_api_keys').insert({
+    user_id: me.id, key_prefix: key.slice(0, 14), key_hash: await sha256Hex(key),
+    is_active: true, created_at: new Date().toISOString(),
+  });
+  if (error) return fail(error, 'สร้าง key');
+  $('#keyValue').textContent = key; openModal('keyModal');
+  await refresh();
+};
+$('#copyKey').onclick = () => navigator.clipboard.writeText($('#keyValue').textContent).then(() => toast('คัดลอกแล้ว'));
+async function revokeKey(id) {
+  if (!confirm('ยกเลิก key นี้? ระบบที่ใช้ key นี้จะเรียกข้อมูลไม่ได้อีก')) return;
+  const { error } = await db.from('marketplace_api_keys').update({ is_active: false, revoked_at: new Date().toISOString() }).eq('key_id', id);
+  if (error) return fail(error, 'ยกเลิก key');
+  toast('ยกเลิก key แล้ว'); refresh();
+}
+
+(async () => {
+  me = await requireRole(['client']);
+  renderFooter();
+  $('#hello').textContent = 'สวัสดี ' + (me.company_name || me.full_name || me.email);
+  setupTabs();
+  await loadCatalog(); fillCatalogFilters();
+  await refresh();
+  $('#q').oninput = drawShop; $('#catFilter').onchange = drawShop; $('#licFilter').onchange = drawShop;
+  // มาจากปุ่ม "ซื้อ" ในหน้าแคตตาล็อก
+  const buyId = +new URLSearchParams(location.search).get('buy');
+  const d = buyId && CatalogState.datasets.find((x) => x.dataset_id === buyId);
+  if (d && !purchases.some((p) => p.dataset_id === buyId && isActive(p))) openBuy(d, pendingOf(buyId));
+})();
+</script>
+</body>
+</html>

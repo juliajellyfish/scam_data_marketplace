@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แชท AI | Scam</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-base="../">
+<main>
+  <section class="section" style="padding-top:24px"><div class="container chat-wrap">
+    <!-- มือถือ: แถบข้างซ่อนไว้ กดปุ่มนี้เพื่อเปิดตัวอย่างคำถามและประวัติแชท -->
+    <button type="button" class="btn ghost side-toggle" id="sideToggle" aria-expanded="false">💡 ตัวอย่างคำถาม &amp; ประวัติแชท ▾</button>
+    <aside class="chat-side" id="chatSide">
+      <div class="card">
+        <span class="pill-label">ลองถามดู</span>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="card" style="margin-top:16px;font-size:15px">
+        <b style="color:var(--navy)">AI ทำอะไรได้บ้าง</b>
+        <p class="muted" style="margin:6px 0 0">AI ดึงข้อมูลจริงจากฐานข้อมูลผ่าน Tool ตามสิทธิ์ของ <b id="roleName"></b> เท่านั้น
+          กด "ดูหลักฐาน" ใต้คำตอบเพื่อดู Tool, SQL และตารางผลลัพธ์ ถ้าเป็นคำสั่งแก้ข้อมูล ระบบจะให้กดยืนยันก่อนทุกครั้ง</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="row" style="margin-bottom:8px"><span class="pill-label" style="margin:0">ประวัติแชท</span><span class="spacer"></span>
+          <button class="btn sm" id="newChat">+ แชทใหม่</button></div>
+        <div class="conv-list" id="convList"><div class="muted" style="font-size:14px">กำลังโหลด...</div></div>
+      </div>
+    </aside>
+
+    <div class="card chat-box">
+      <div class="chat-log" id="log"></div>
+      <form class="chat-input" id="form">
+        <textarea class="input" id="q" placeholder="พิมพ์คำถาม เช่น ยอดขายรวมแยกตามหมวด" required></textarea>
+        <button class="btn" id="send">ส่ง</button>
+      </form>
+    </div>
+  </div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/fields.js"></script>
+<script>
+const FN = 'company-chat';               // ชื่อ Edge Function
+const STORE = 'scam-chat';
+const CONV = 'scam-conv';
+const newId = () => (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+let convId = sessionStorage.getItem(CONV) || newId();
+sessionStorage.setItem(CONV, convId);
+const SUGGEST = {
+  surveyor: ['เมื่อวานป้าที่ตลาดเล่าว่ามีคนโทรจากเบอร์ 02-000-4411 อ้างเป็นตำรวจ บอกว่าบัญชีป้าพัวพันคดีฟอกเงิน ให้โอนเงิน 85,000 บาทไปบัญชี 123-0-00451-7 เพื่อตรวจสอบ ป้าโอนไปแล้ว ป้ายินยอมให้ใช้ข้อมูล',
+    'เบอร์ 081-000-5521 เคยถูกแจ้งไหม', 'รายงานของฉันมีกี่เคส แยกตามสถานะ', 'รายงานที่ยังรอตรวจมีอะไรบ้าง'],
+  analyst: ['มุกกลโกงที่พบบ่อยที่สุดคืออะไร', 'ยอดขายรวมแยกตามหมวดหมู่', 'ลูกค้า 5 อันดับแรกที่ซื้อมากที่สุด', 'ความเสียหายรวมและเฉลี่ยแยกตามหมวดกลโกง',
+    'รายงานที่รอตรวจมีอะไรบ้าง', 'ชุดข้อมูลไหนขายดีที่สุดและได้รีวิวเท่าไร', 'ยอดขายแต่ละเดือน'],
+  client: ['ชุดข้อมูลราคาไม่เกิน 10,000 บาทมีอะไรบ้าง', 'ฉันซื้ออะไรไปแล้วบ้าง license หมดเมื่อไร',
+    'ชุดข้อมูลไหนได้คะแนนรีวิวสูงสุด', 'ฉันดาวน์โหลดหรือเรียก API ไปกี่ครั้ง'],
+  admin: ['เล่าเรื่อง: ได้ SMS ว่าพัสดุตกค้าง ให้กดลิงก์จ่าย 25 บาท กรอกบัตรแล้วโดนตัด 18,900 บาท เมื่อ 3 วันก่อน', 'จำนวนผู้ใช้แยกตาม role', 'ยอดขายรวมแยกตามช่องทางชำระเงิน', 'ความเสียหายรวมแยกตามหมวดกลโกง', 'รายชื่อ analyst ทั้งหมด'],
+};
+let me, cats = { list: [] }, history = JSON.parse(sessionStorage.getItem(STORE) || '[]');  // [{role, content, evidence?, pending?}]
+const save = () => sessionStorage.setItem(STORE, JSON.stringify(history.slice(-40)));
+
+function evidenceHTML(list) {
+  if (!list?.length) return '';
+  return `<div class="evidence">${list.map((e) => {
+    const cols = e.rows?.length ? Object.keys(e.rows[0]) : [];
+    const cell = (v) => v === null || v === undefined ? '-' : typeof v === 'number' ? v.toLocaleString('th-TH') : esc(typeof v === 'object' ? JSON.stringify(v) : v);
+    const table = cols.length ? `<div class="table-wrap"><table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+      ${e.rows.map((r) => `<tr>${cols.map((c) => `<td>${cell(r[c])}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p class="muted">ไม่มีแถวข้อมูล</p>';
+    return `<details><summary>🔎 ดูหลักฐาน: ${esc(e.tool)} ${e.ok ? `(${e.total} แถว)` : '(ผิดพลาด)'}</summary>
+      <div class="muted" style="margin-top:6px">Tool: <code>${esc(e.tool)}(${esc(JSON.stringify(e.args || {}))})</code></div>
+      ${e.note ? `<div class="muted">${esc(e.note)}</div>` : ''}${e.query ? `<pre>${esc(e.query)}</pre>` : ''}${e.ok ? table : `<p style="color:var(--bad)">${esc(e.error)}</p>`}
+      ${e.total > (e.rows?.length || 0) ? `<p class="muted">แสดง ${e.rows.length} จาก ${e.total} แถว</p>` : ''}</details>`;
+  }).join('')}</div>`;
+}
+
+// ฟอร์มร่างรายงานที่ AI แกะจากเรื่องเล่า ให้คนตรวจ/แก้ก่อนบันทึก (human-in-the-loop)
+// ใช้ช่องกรอกชุดเดียวกับหน้า surveyor (assets/fields.js): หมวด + อื่น ๆ, เบอร์ + รหัสประเทศ, ธนาคาร + เลขบัญชี, ความยินยอม
+function reportForm(m, i) {
+  const a = m.pending.args || {}, done = m.pendingDone, off = !!done, dis = off ? 'disabled' : '';
+  const date = (a.incident_date || '').slice(0, 10), today = new Date().toLocaleDateString('sv');
+  const tactics = Array.isArray(a.tactics) ? a.tactics.join(', ') : (a.tactics || '');
+  // ความยินยอม: ติ๊กให้เฉพาะเมื่อ AI ได้ยินจากเรื่องเล่าชัด ๆ ไม่งั้นต้องเลือกเอง
+  const consent = a.consent_to_share === true ? true : a.consent_to_share === false ? false : undefined;
+  return `<form class="confirm-card" id="rf${i}" novalidate>
+    <b>📝 ร่างรายงานจาก AI: ตรวจและแก้ให้ถูกต้องก่อนบันทึก</b>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field full"><label>ประเภทกลโกง *</label>${categoryFieldHTML(cats.list, a.category, a.category_other, { disabled: off })}</div>
+      <div class="field"><label>วันที่เกิดเหตุ</label><input class="input" type="date" name="incident_date" value="${esc(date)}" min="2000-01-01" max="${today}" ${dis}></div>
+      <div class="field"><label>ความเสียหาย (บาท)</label><input class="input" type="number" min="0" max="1000000000" step="0.01" name="loss_amount" value="${esc(a.loss_amount ?? 0)}" ${dis}></div>
+      <div class="field full"><label>เบอร์มิจฉาชีพ</label>${phoneFieldHTML('scammer_phone', a.scammer_phone, { disabled: off })}</div>
+      <div class="field full"><label>บัญชีที่มิจฉาชีพให้โอนเงิน</label>${accountFieldHTML('scammer_account_no', a.scammer_account_no, a.scammer_bank, { disabled: off })}</div>
+      <div class="field full"><label>รายละเอียด *</label><textarea name="description" required minlength="10" maxlength="3000" ${dis}>${esc(a.description || a.summary || '')}</textarea></div>
+      <div class="field full"><label>รูปแบบกลโกงที่ AI แกะได้ (คั่นด้วย ,)</label><input class="input" name="tactics" maxlength="300" value="${esc(tactics)}" ${dis}></div>
+      <div class="full">${consentFieldHTML(consent, { disabled: off })}</div>
+    </div>
+    <div class="row">${done ? `<span class="muted">${esc(done)}</span>`
+      : `<button type="button" class="btn sm" data-confirm="${i}">บันทึกรายงาน (รอตรวจ)</button><button type="button" class="btn ghost sm" data-reject="${i}">ยกเลิก</button>`}</div></form>`;
+}
+function readReportForm(i) {
+  const f = $('#rf' + i), v = (n) => f.querySelector(`[name="${n}"]`);
+  const cat = readCategory(f), phone = readPhone(f, 'scammer_phone'), acc = readAccount(f, 'scammer_account_no');
+  return {
+    category: cat.name, category_other: cat.other || undefined, incident_date: v('incident_date').value || undefined,
+    loss_amount: +v('loss_amount').value || 0, scammer_phone: phone.value || undefined,
+    scammer_account_no: acc.value || undefined, scammer_bank: (acc.value && acc.bank) || undefined,
+    description: v('description').value.trim(),
+    tactics: v('tactics').value.split(',').map((t) => t.trim()).filter(Boolean), consent_to_share: readConsent(f),
+  };
+}
+// แสดงคำตอบ AI: กัน XSS ก่อน (esc) แล้วแปลง markdown ง่าย ๆ ที่ Gemini ชอบใส่ ไม่ให้เห็น ** หรือ # ค้างอยู่
+function mdLite(t) {
+  return esc(t)
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/^\s*[*-]\s+/gm, '• ')
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, '$1$2');
+}
+
+function render() {
+  const log = $('#log');
+  if (!history.length) {
+    log.innerHTML = `<div class="msg bot"><span class="who-tag">Scam AI</span>สวัสดีค่ะ คุณ${esc(me.full_name || '')} ถามข้อมูลในระบบได้เลย เช่น ${esc(SUGGEST[me.role]?.[0] || '')}</div>`;
+    return;
+  }
+  log.innerHTML = history.map((m, i) => {
+    if (m.role === 'user') return `<div class="msg user">${esc(m.content)}</div>`;
+    const pending = m.pending ? (m.pending.form === 'report' ? reportForm(m, i) : `<div class="confirm-card"><b>⚠️ ต้องยืนยันก่อน:</b> ${esc(m.pending.summary)}
+        <div class="row" style="margin-top:8px">${m.pendingDone ? `<span class="muted">${esc(m.pendingDone)}</span>`
+        : `<button class="btn sm" data-confirm="${i}">ยืนยัน</button><button class="btn ghost sm" data-reject="${i}">ยกเลิก</button>`}</div></div>`) : '';
+    return `<div class="msg bot ${m.error ? 'err' : ''}"><span class="who-tag">Scam AI</span>${mdLite(m.content)}${evidenceHTML(m.evidence)}${pending}</div>`;
+  }).join('');
+  $$('#log form.confirm-card').forEach((f) => { bindFields(f); f.onsubmit = (e) => e.preventDefault(); });
+  $$('[data-confirm]').forEach((b) => b.onclick = () => confirmAction(+b.dataset.confirm));
+  $$('[data-reject]').forEach((b) => b.onclick = () => { history[+b.dataset.reject].pendingDone = 'ยกเลิกแล้ว ไม่ได้แก้ข้อมูล'; save(); render(); });
+  log.scrollTop = log.scrollHeight;
+}
+
+// เปิดเว็บจาก localhost + ตั้ง CHAT_FN_URL ไว้ใน config.js => เรียกฟังก์ชันที่รันบนเครื่อง (chat-local.bat)
+const LOCAL_FN = typeof CHAT_FN_URL === 'string' && /^https?:\/\//.test(CHAT_FN_URL)
+  && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? CHAT_FN_URL : '';
+async function callFn(body) {
+  if (LOCAL_FN) {
+    const { data: { session } } = await db.auth.getSession();
+    let res;
+    try {
+      res = await fetch(LOCAL_FN, { method: 'POST', body: JSON.stringify({ ...body, conversation_id: convId }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` } });
+    } catch (_) { throw new Error(`เรียกแชทบนเครื่อง (${LOCAL_FN}) ไม่ได้ ยังไม่ได้เปิด chat-local.bat หรือเปล่า`); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.error) throw new Error(j.error || `HTTP ${res.status}`);
+    return j;
+  }
+  const { data, error } = await db.functions.invoke(FN, { body: { ...body, conversation_id: convId } });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); msg = j.error || msg; } catch (_) {}
+    if (/Failed to send|fetch/i.test(msg)) msg = 'เรียก Edge Function ไม่ได้ (ยังไม่ได้ deploy "company-chat" หรือชื่อไม่ตรง)';
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+function setBusy(on, text = 'กำลังค้นข้อมูล') {
+  $('#send').disabled = on; $('#q').disabled = on;
+  $('#typing')?.remove();
+  if (on) { const t = document.createElement('div'); t.id = 'typing'; t.className = 'typing'; t.textContent = text; $('#log').appendChild(t); $('#log').scrollTop = 1e9; }
+}
+
+async function ask(text) {
+  history.push({ role: 'user', content: text }); save(); render();
+  setBusy(true);
+  try {
+    // ส่งเฉพาะข้อความคำถาม/คำตอบไปเป็นบริบท (ไม่ส่งตารางหลักฐาน)
+    const msgs = history.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })).slice(-10);
+    const res = await callFn({ messages: msgs });
+    history.push({ role: 'assistant', content: res.reply || '(ไม่มีคำตอบ)', evidence: res.evidence, pending: res.pending_action });
+  } catch (e) {
+    history.push({ role: 'assistant', content: 'ขออภัย เกิดข้อผิดพลาด: ' + e.message, error: true });
+  }
+  setBusy(false); save(); render(); loadConvList();
+}
+
+async function confirmAction(i) {
+  const m = history[i];
+  if (m.pending.form === 'report') {
+    if (!$('#rf' + i).reportValidity()) return;    // เช็กหมวด เบอร์ เลขบัญชี ความยินยอม ก่อนส่ง
+    m.pending.args = readReportForm(i);           // ใช้ค่าที่คนตรวจ/แก้แล้ว
+  }
+  setBusy(true, 'กำลังบันทึก');
+  try {
+    const res = await callFn({ confirm: m.pending });
+    m.pendingDone = 'ยืนยันแล้ว';
+    history.push({ role: 'assistant', content: res.reply, evidence: res.evidence });
+  } catch (e) {
+    m.pendingDone = 'ไม่สำเร็จ';
+    history.push({ role: 'assistant', content: 'ทำรายการไม่สำเร็จ: ' + e.message, error: true });
+  }
+  setBusy(false); save(); render();
+}
+
+$('#form').onsubmit = (e) => { e.preventDefault(); const t = $('#q').value.trim(); if (t) { $('#q').value = ''; ask(t); } };
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); } });
+// ---------- ประวัติแชท (ตาราง marketplace_chat_logs / view marketplace_v_chat_conversations) ----------
+async function loadConvList() {
+  const { data, error } = await db.from('marketplace_v_chat_conversations')
+    .select('conversation_id, first_question, questions, last_at').eq('user_id', me.id)
+    .order('last_at', { ascending: false }).limit(30);
+  if (error) { $('#convList').innerHTML = '<div class="muted" style="font-size:14px">ยังไม่มีตาราง marketplace_chat_logs (รัน SQL ก่อน)</div>'; return; }
+  $('#convList').innerHTML = data.length ? data.map((c) => `<div class="conv ${c.conversation_id === convId ? 'active' : ''}" data-conv="${c.conversation_id}">
+      <div class="t">${esc((c.first_question || '(ไม่มีคำถาม)').slice(0, 60))}</div>
+      <div class="row"><span class="muted">${fdatetime(c.last_at)} · ${c.questions} คำถาม</span><span class="spacer"></span>
+        <button class="del" title="ลบบทสนทนานี้" data-del="${c.conversation_id}">🗑</button></div></div>`).join('')
+    : '<div class="muted" style="font-size:14px">ยังไม่มีประวัติ</div>';
+  $$('[data-conv]').forEach((el) => el.onclick = (e) => { if (!e.target.dataset.del) { openConv(el.dataset.conv); toggleSide(false); } });
+  $$('[data-del]').forEach((b) => b.onclick = () => removeConv(b.dataset.del));
+}
+async function openConv(id) {
+  const { data, error } = await db.from('marketplace_chat_logs').select('role, content, evidence, pending_action, created_at')
+    .eq('conversation_id', id).order('created_at').order('log_id');
+  if (error) return fail(error, 'โหลดประวัติ');
+  convId = id; sessionStorage.setItem(CONV, id);
+  history = data.map((r) => ({ role: r.role, content: r.content, evidence: r.evidence || [],
+    pending: r.pending_action || undefined, pendingDone: r.pending_action ? 'จากประวัติ (ส่งคำสั่งใหม่ถ้าต้องการทำอีกครั้ง)' : undefined }));
+  save(); render(); loadConvList();
+}
+async function removeConv(id) {
+  if (!confirm('ลบบทสนทนานี้ออกจากประวัติ?')) return;
+  const { error } = await db.from('marketplace_chat_logs').delete().eq('conversation_id', id);
+  if (error) return fail(error, 'ลบประวัติ');
+  if (id === convId) startNew(); else loadConvList();
+}
+function startNew() {
+  convId = newId(); sessionStorage.setItem(CONV, convId);
+  history = []; save(); render(); loadConvList();
+}
+$('#newChat').onclick = () => { startNew(); toggleSide(false); };
+// มือถือ: เปิด/ปิดแถบตัวอย่างคำถาม + ประวัติ
+function toggleSide(open = !$('#chatSide').classList.contains('open')) {
+  $('#chatSide').classList.toggle('open', open);
+  $('#sideToggle').setAttribute('aria-expanded', open);
+  $('#sideToggle').innerHTML = `💡 ตัวอย่างคำถาม &amp; ประวัติแชท ${open ? '▴' : '▾'}`;
+}
+$('#sideToggle').onclick = () => toggleSide();
+
+(async () => {
+  me = await requireRole(['surveyor', 'analyst', 'client']);
+  renderFooter();
+  cats = await loadCategories();
+  $('#roleName').textContent = ROLE_TH[me.role] || me.role;
+  if (LOCAL_FN) $('#chips').insertAdjacentHTML('beforebegin', `<div class="notice" style="margin:0 0 10px;font-size:14px">🧪 โหมดทดสอบ: ใช้ AI ที่รันบนเครื่อง (${esc(LOCAL_FN)})</div>`);
+  $('#chips').innerHTML = (SUGGEST[me.role] || []).map((s) => `<button type="button">${esc(s)}</button>`).join('');
+  $$('#chips button').forEach((b) => b.onclick = () => { toggleSide(false); ask(b.textContent); });
+  render(); loadConvList();
+})();
+</script>
+</body>
+</html>
