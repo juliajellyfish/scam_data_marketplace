@@ -12,7 +12,7 @@
   <section class="hero small"><div class="container">
     <span class="pill-label">เจ้าหน้าที่ลงพื้นที่</span>
     <h1>บันทึกรายงานจากภาคสนาม</h1>
-    <p>บันทึกเคสที่เก็บมาจากการลงพื้นที่ รายงานจะอยู่ในสถานะ "รอตรวจ" จนกว่านักวิเคราะห์จะยืนยัน</p>
+    <p>บันทึกเคสที่เก็บมาจากการลงพื้นที่ รายงานจะอยู่ในสถานะ "รอตรวจ" จนกว่าผู้ดูแลระบบจะยืนยัน</p>
     <p style="margin-top:14px"><a class="btn sky" href="chat.html">🤖 หรือเล่าเรื่องให้ AI ร่างรายงานให้</a></p>
   </div><div class="deco">📝</div></section>
 
@@ -172,7 +172,7 @@ $('#form').onsubmit = async (e) => {
   });
   $('#submit').disabled = false;
   if (error) return fail(error, 'บันทึกรายงาน');
-  toast('บันทึกรายงานแล้ว รอนักวิเคราะห์ตรวจสอบ');
+  toast('บันทึกรายงานแล้ว รอผู้ดูแลระบบตรวจสอบ');
   resetForm(); load();
 };
 

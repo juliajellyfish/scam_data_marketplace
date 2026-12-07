@@ -10,15 +10,14 @@ web/
 │  ├─ style.css          สี/ฟอนต์/หน้าตาทั้งเว็บ
 │  ├─ app.js             เชื่อม Supabase, เช็ก role, เมนูด้านบน, ฟังก์ชันช่วย
 │  ├─ fields.js          ช่องกรอกที่ใช้ร่วมกัน: เบอร์+รหัสประเทศ, ธนาคาร+เลขบัญชี, หมวด+อื่น ๆ, ความยินยอม
-│  ├─ dash.js            แดชบอร์ด analyst/admin/surveyor: อ่าน SQL view, กราฟแท่ง, tooltip, กล่องยืนยัน SweetAlert2
+│  ├─ dash.js            แดชบอร์ด admin/surveyor: อ่าน SQL view, กราฟแท่ง, tooltip, กล่องยืนยัน SweetAlert2
 │  └─ catalog.js         แคตตาล็อก (ใช้ร่วมกันหลายหน้า)
 ├─ company/
 │  ├─ catalog.html       แคตตาล็อกชุดข้อมูล (ทุกคนดูได้ ไม่ต้องล็อกอิน)
 │  ├─ surveyor.html      เจ้าหน้าที่ลงพื้นที่: บันทึกรายงาน, ดูรายงานของตัวเอง
-│  ├─ analyst.html       นักวิเคราะห์: ตรวจรายงาน, จัดชุดข้อมูล, ยอดขาย, บทความ
 │  ├─ chat.html          แชท AI (ทุก role ฝั่งคลังข้อมูล) ดู DEPLOY_CHAT.md
 │  ├─ client.html        ลูกค้า: ซื้อ+จ่าย, ดูข้อมูล/ดาวน์โหลด CSV, รีวิว, API key
-│  └─ admin.html         admin: ภาพรวม, เปลี่ยน role ผู้ใช้ (และเข้าได้ทุกหน้า)
+│  └─ admin.html         admin: ภาพรวม, ตรวจรายงาน, วิเคราะห์ข้อมูล, ชุดข้อมูล, ยอดขาย, บทความ, ผู้ใช้, หมวดกลโกง (และเข้าได้ทุกหน้า)
 ├─ supabase/functions/company-chat/index.ts   Edge Function ของแชท AI
 ├─ sql/marketplace_chat_agent_update.sql   SQL เพิ่มสำหรับแชท: โหมด Agent + ตาราง marketplace_chat_logs (รันก่อน deploy แชท)
 ├─ sql/marketplace_form_update.sql         SQL เพิ่มสำหรับฟอร์ม: หมวด "อื่น ๆ", ธนาคาร, ตรวจเบอร์/เลขบัญชี, สมัครสมาชิก (รันต่อจากไฟล์บน)
@@ -32,11 +31,10 @@ web/
 |---|---|---|---|
 | client | คนซื้อข้อมูล (ลูกค้าองค์กร) | สมัครเองที่หน้า login เลือก "ลูกค้าองค์กร" ใช้ได้ทันที | company/client.html |
 | surveyor | คนบอกข้อมูล (เจ้าหน้าที่ลงพื้นที่ บันทึกเคสจากผู้เสียหาย) | สมัครเลือก "เจ้าหน้าที่ลงพื้นที่" แล้ว admin อนุมัติ | company/surveyor.html |
-| analyst | คนตรวจข้อมูลและจัดชุดข้อมูล | สมัครเลือก "นักวิเคราะห์" แล้ว admin อนุมัติ | company/analyst.html |
-| admin | ผู้ดูแลระบบ | admin คนอื่นตั้งให้ในหน้าแอดมิน (สมัครเองไม่ได้) | company/admin.html (เข้าได้ทุกหน้า) |
-| user | ประชาชนทั่วไป (ผู้เล่นเกม แจ้งเคสผ่านเกม = source_type user_shared) | สมัครที่เว็บเกมของเพื่อน | ใช้ที่เว็บเกม (GAME_URL) ฝั่งนี้ล็อกอินไม่ได้ |
+| admin | ผู้ดูแลระบบ: ตรวจรายงาน จัดชุดข้อมูล ดูยอดขาย เขียนบทความ จัดการผู้ใช้/หมวด (รวมงาน analyst เดิม) | admin คนอื่นตั้งให้ในหน้าแอดมิน (สมัครเองไม่ได้) | company/admin.html (เข้าได้ทุกหน้า) |
+| user | ประชาชนทั่วไป (ผู้เล่นเกม แจ้งเคสผ่านเกม = source_type user_shared) | สมัครที่หน้า login เลือก "ผู้เล่นเกม" | เว็บเกม (GAME_URL) พร้อม session จากหน้า login กลาง |
 
-- ตอนสมัคร เลือก role เองได้แค่ "ลูกค้าองค์กร" ส่วนเจ้าหน้าที่/นักวิเคราะห์เป็นการ "ส่งคำขอ":
+- ตอนสมัคร เลือก role เองได้แค่ "ลูกค้าองค์กร" และ "ผู้เล่นเกม" ส่วนเจ้าหน้าที่ลงพื้นที่เป็นการ "ส่งคำขอ":
   บัญชีจะเป็น role `user` + `requested_role` ไว้ก่อน แล้ว admin กดอนุมัติในหน้าแอดมิน (กล่อง "คำขอเป็นเจ้าหน้าที่")
 - ฐานข้อมูลกันไว้อีกชั้น (trigger `guard_signup_user`): ถึงจะยิง API สมัครโดยใส่ role เป็น admin มาเอง ก็จะได้แค่ client
 - ข้อมูลที่เก็บตอนสมัคร (ตาราง users): email, full_name (ชื่อผู้ติดต่อ), phone, company_name (ลูกค้าเท่านั้น), role, requested_role, auth_id, created_at
@@ -54,7 +52,7 @@ web/
    ตารางและ view ของ Marketplace ชื่อขึ้นต้นด้วย `marketplace_` ทั้งหมด (เช่น marketplace_datasets, marketplace_purchases, marketplace_v_report_kpi)
    ส่วนที่ไม่มีคำนำหน้าเป็นของเว็บเกม หรือใช้ร่วมกัน (users, scam_categories, scam_reports, scam_evidences ...)
    (ถ้ายังไม่รันไฟล์สุดท้าย แดชบอร์ดยังใช้ได้ แต่คำนวณในเบราว์เซอร์แทนและขึ้นแถบเตือนสีเหลือง)
-5. ล็อกอินด้วยบัญชีทดสอบ (admin@example.com, analyst@example.com, client@example.com, julia@example.com = surveyor)
+5. ล็อกอินด้วยบัญชีทดสอบ (admin@example.com, client@example.com, julia@example.com = surveyor, yonwaree@example.com = ผู้เล่นเกม)
 
 ## หมายเหตุ
 - สิทธิ์จริงคุมด้วย RLS ในไฟล์ `marketplace_rls_policies.sql` หน้าเว็บแค่ซ่อน/แสดงเมนูตาม role

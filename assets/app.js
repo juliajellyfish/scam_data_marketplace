@@ -14,7 +14,6 @@ const db = CONFIG_OK ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
 // หน้าแรกของแต่ละ role หลังล็อกอิน
 const ROLE_HOME = {
   admin: 'company/admin.html',
-  analyst: 'company/analyst.html',
   client: 'company/client.html',
   surveyor: 'company/surveyor.html',
   user: 'game/index.html',
@@ -146,7 +145,6 @@ function renderTopbar(p, opts = {}) {
   } else if (p) {
     const r = p.role;
     if (r === 'surveyor' || r === 'admin') links.push(['company/surveyor.html', 'บันทึกรายงาน']);
-    if (r === 'analyst' || r === 'admin') links.push(['company/analyst.html', 'งานนักวิเคราะห์']);
     if (r === 'client' || r === 'admin') links.push(['company/client.html', 'ของฉัน']);
     links.push(['company/catalog.html', 'แคตตาล็อก']);
     if (r !== 'user') links.push(['company/chat.html', 'แชท AI']);

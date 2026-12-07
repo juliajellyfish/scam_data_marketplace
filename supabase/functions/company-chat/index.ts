@@ -81,7 +81,7 @@ const numProp = (description: string) => ({ type: 'number', description });
 const TOOLS: Record<string, Tool> = {
   // ===== อ่านข้อมูล: ทุก role =====
   list_categories: {
-    roles: ['surveyor', 'analyst', 'client'],
+    roles: ['surveyor', 'client'],
     description: 'รายชื่อหมวดหมู่กลโกงทั้งหมด',
     parameters: { type: 'object', properties: {} },
     async run({ db }) {
@@ -90,7 +90,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   search_datasets: {
-    roles: ['surveyor', 'analyst', 'client'],
+    roles: ['surveyor', 'client'],
     description: 'ค้นหาชุดข้อมูลในแคตตาล็อก พร้อมราคา หมวด license และคะแนนรีวิวเฉลี่ย',
     parameters: { type: 'object', properties: {
       keyword: strProp('คำค้นในชื่อหรือคำอธิบายชุดข้อมูล'),
@@ -127,7 +127,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   dataset_reviews: {
-    roles: ['surveyor', 'analyst', 'client'],
+    roles: ['surveyor', 'client'],
     description: 'ดูรีวิวของชุดข้อมูล (ระบุ dataset_id หรือไม่ระบุเพื่อดูทั้งหมด)',
     parameters: { type: 'object', properties: { dataset_id: numProp('รหัสชุดข้อมูล') } },
     async run({ db }, a) {
@@ -194,9 +194,9 @@ const TOOLS: Record<string, Tool> = {
     },
   },
 
-  // ===== analyst (+admin) =====
+  // ===== admin (เดิมเป็นงาน analyst) =====
   search_reports: {
-    roles: ['analyst'],
+    roles: ['admin'],
     description: 'ค้นหารายงานผู้เสียหาย กรองตามสถานะ หมวด แหล่งที่มา ความเสียหายขั้นต่ำ หรือคำค้น',
     parameters: { type: 'object', properties: {
       status: strProp('สถานะ', { enum: ['pending', 'verified', 'rejected'] }),
@@ -222,7 +222,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   report_summary: {
-    roles: ['analyst'],
+    roles: ['admin'],
     description: 'สรุปรายงานแบบ aggregation: จำนวนเคส ความเสียหายรวม/เฉลี่ย/ต่ำสุด/สูงสุด จัดกลุ่มตามหมวด สถานะ แหล่งที่มา หรือเดือน',
     parameters: { type: 'object', required: ['group_by'], properties: {
       group_by: strProp('จัดกลุ่มตาม', { enum: ['category', 'status', 'source_type', 'month'] }),
@@ -242,7 +242,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   sales_summary: {
-    roles: ['analyst'],
+    roles: ['admin'],
     description: 'สรุปยอดขาย: จำนวนคำสั่งซื้อ รายได้รวม/เฉลี่ย จัดกลุ่มตามชุดข้อมูล หมวด เดือน ลูกค้า license หรือช่องทางชำระเงิน (ค่าเริ่มต้นนับเฉพาะที่ชำระแล้ว)',
     parameters: { type: 'object', required: ['group_by'], properties: {
       group_by: strProp('จัดกลุ่มตาม', { enum: ['dataset', 'category', 'month', 'client', 'license_type', 'payment_method'] }),
@@ -276,7 +276,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   dataset_stats: {
-    roles: ['analyst'],
+    roles: ['admin'],
     description: 'ภาพรวมแต่ละชุดข้อมูล: จำนวนเคสในชุด จำนวนที่ขายได้ รายได้ คะแนนรีวิวเฉลี่ย และสถานะเผยแพร่',
     parameters: { type: 'object', properties: {} },
     async run({ db }) {
@@ -299,7 +299,7 @@ const TOOLS: Record<string, Tool> = {
 
   // ===== agent: เช็กเบอร์/บัญชีซ้ำ (ทุก role) =====
   check_scammer: {
-    roles: ['surveyor', 'analyst', 'client'],
+    roles: ['surveyor', 'client'],
     description: 'เช็กว่าเบอร์โทรหรือเลขบัญชีของมิจฉาชีพนี้เคยถูกแจ้งในระบบมาแล้วกี่ครั้ง (คืนเฉพาะตัวเลขสรุป ไม่มีข้อมูลผู้แจ้ง) ใช้ก่อนร่างรายงานทุกครั้งที่มีเบอร์หรือเลขบัญชี',
     parameters: { type: 'object', properties: { phone: strProp('เบอร์โทรมิจฉาชีพ'), account_no: strProp('เลขบัญชีมิจฉาชีพ') } },
     async run({ db }, a) {
@@ -309,9 +309,9 @@ const TOOLS: Record<string, Tool> = {
         note: rows.length ? undefined : 'ไม่เคยถูกแจ้งมาก่อน' };
     },
   },
-  // ===== agent: สรุปแพทเทิร์นกลโกงที่ AI แกะไว้ (analyst) =====
+  // ===== agent: สรุปแพทเทิร์นกลโกงที่ AI แกะไว้ (admin) =====
   pattern_summary: {
-    roles: ['analyst'],
+    roles: ['admin'],
     description: 'สรุปรูปแบบ/มุกกลโกง (tactics) ที่พบบ่อย นับจำนวนเคสและความเสียหายรวมต่อรูปแบบ กรองตามหมวดหรือสถานะได้',
     parameters: { type: 'object', properties: {
       category: strProp('ชื่อหมวด (บางส่วนก็ได้)'),
@@ -337,7 +337,7 @@ const TOOLS: Record<string, Tool> = {
   users_summary: {
     roles: [],
     description: 'ข้อมูลผู้ใช้: นับจำนวนผู้ใช้แยกตาม role หรือแสดงรายชื่อผู้ใช้ของ role ที่ระบุ',
-    parameters: { type: 'object', properties: { role: strProp('ถ้าระบุจะแสดงรายชื่อของ role นี้', { enum: ['admin', 'analyst', 'client', 'surveyor', 'user'] }) } },
+    parameters: { type: 'object', properties: { role: strProp('ถ้าระบุจะแสดงรายชื่อของ role นี้', { enum: ['admin', 'client', 'surveyor', 'user'] }) } },
     async run({ db }, a) {
       if (a.role) {
         const rows = check(await db.from('users').select('id, full_name, email, role, created_at').eq('role', a.role).order('id')) as any[];
@@ -352,7 +352,7 @@ const TOOLS: Record<string, Tool> = {
   // ===== เขียนข้อมูล (ต้องยืนยันก่อน) =====
   create_report: {
     roles: ['surveyor'], write: true, form: 'report',
-    description: 'ร่างรายงานเคสใหม่จากเรื่องที่ผู้ใช้เล่า: แกะหมวด วันที่ ความเสียหาย เบอร์ เลขบัญชี และรูปแบบกลโกง (tactics) ให้ครบ ผู้ใช้จะตรวจ/แก้ในฟอร์มก่อนบันทึก (สถานะเริ่มต้น pending รอนักวิเคราะห์ยืนยัน)',
+    description: 'ร่างรายงานเคสใหม่จากเรื่องที่ผู้ใช้เล่า: แกะหมวด วันที่ ความเสียหาย เบอร์ เลขบัญชี และรูปแบบกลโกง (tactics) ให้ครบ ผู้ใช้จะตรวจ/แก้ในฟอร์มก่อนบันทึก (สถานะเริ่มต้น pending รอผู้ดูแลระบบยืนยัน)',
     parameters: { type: 'object', required: ['category', 'description'], properties: {
       category: strProp('ชื่อหมวดกลโกง (ตรงกับ list_categories) ถ้าไม่ตรงหมวดไหนเลยใช้ "อื่น ๆ"'), description: strProp('รายละเอียดเหตุการณ์'),
       category_other: strProp('ใช้เมื่อ category = "อื่น ๆ" เท่านั้น: ชื่อประเภทกลโกงสั้น ๆ เช่น "หลอกขายบัตรคอนเสิร์ต"'),
@@ -395,7 +395,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   set_report_status: {
-    roles: ['analyst'], write: true,
+    roles: ['admin'], write: true,
     description: 'เปลี่ยนสถานะรายงาน เป็น verified (ยืนยัน) หรือ rejected (ไม่ผ่าน) หรือ pending',
     parameters: { type: 'object', required: ['report_id', 'status'], properties: {
       report_id: numProp('รหัสรายงาน'), status: strProp('สถานะใหม่', { enum: ['verified', 'rejected', 'pending'] }) } },
@@ -407,7 +407,7 @@ const TOOLS: Record<string, Tool> = {
     },
   },
   set_dataset_published: {
-    roles: ['analyst'], write: true,
+    roles: ['admin'], write: true,
     description: 'เผยแพร่หรือซ่อนชุดข้อมูลจากแคตตาล็อก',
     parameters: { type: 'object', required: ['dataset_id', 'is_published'], properties: {
       dataset_id: numProp('รหัสชุดข้อมูล'), is_published: { type: 'boolean', description: 'true = เผยแพร่, false = ซ่อน' } } },
@@ -444,7 +444,7 @@ const TOOLS: Record<string, Tool> = {
     roles: [], write: true,
     description: 'เปลี่ยน role ของผู้ใช้ (admin เท่านั้น)',
     parameters: { type: 'object', required: ['email', 'role'], properties: {
-      email: strProp('อีเมลผู้ใช้'), role: strProp('role ใหม่', { enum: ['admin', 'analyst', 'client', 'surveyor', 'user'] }) } },
+      email: strProp('อีเมลผู้ใช้'), role: strProp('role ใหม่', { enum: ['admin', 'client', 'surveyor', 'user'] }) } },
     summary: (a) => `เปลี่ยน role ของ ${a.email} เป็น ${a.role}`,
     async run({ db }, a) {
       const rows = check(await db.from('users').update({ role: a.role }).eq('email', a.email).select('id, email, role')) as any[];
@@ -483,7 +483,7 @@ ${role === 'surveyor' || role === 'admin' ? `
    แล้วเตือนผู้ใช้ให้ถามผู้เสียหายและเลือกในฟอร์มก่อนบันทึก
 4. เรียก create_report พร้อมข้อมูลทั้งหมด ผู้ใช้จะตรวจและแก้ในฟอร์มก่อนกดบันทึก
 5. ถ้าเรื่องเล่าขาดข้อมูลสำคัญจนเดาหมวดไม่ได้ ให้ถามกลับ 1 คำถามก่อน ห้ามแต่งข้อมูลที่ผู้ใช้ไม่ได้เล่า (ไม่รู้ให้เว้นว่าง)
-บอกผู้ใช้ด้วยว่ารายงานจะเป็นสถานะ "รอตรวจ" จนกว่านักวิเคราะห์จะยืนยัน` : ''}`;
+บอกผู้ใช้ด้วยว่ารายงานจะเป็นสถานะ "รอตรวจ" จนกว่าผู้ดูแลระบบจะยืนยัน` : ''}`;
 }
 
 async function llm(messages: unknown[], tools?: unknown[]) {

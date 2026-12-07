@@ -11,7 +11,7 @@
   <div class="art">
     <a href="index.html" style="color:#8BC6FD">← กลับหน้าแรก</a>
     <h1 style="margin-top:24px">Scam<br>Data Marketplace</h1>
-    <p>คลังข้อมูลกลโกงที่ผ่านการตรวจสอบ สำหรับเจ้าหน้าที่ นักวิเคราะห์ และองค์กรที่ต้องการนำไปใช้ป้องกันภัย</p>
+    <p>คลังข้อมูลกลโกงที่ผ่านการตรวจสอบ สำหรับเจ้าหน้าที่ ผู้ดูแลระบบ และองค์กรที่ต้องการนำไปใช้ป้องกันภัย</p>
     <div class="deco">🛡️</div>
   </div>
   <div class="form-side">
@@ -34,7 +34,6 @@
             <label><input type="radio" name="acct" value="player"><span><b>ผู้เล่นเกม</b>ฝึกรู้ทันมิจฉาชีพ ใช้งานได้ทันที</span></label>
             <label><input type="radio" name="acct" value="client"><span><b>ลูกค้าองค์กร</b>ซื้อชุดข้อมูล ใช้งานได้ทันที</span></label>
             <label><input type="radio" name="acct" value="surveyor"><span><b>เจ้าหน้าที่ลงพื้นที่</b>บันทึกเคส รอ admin อนุมัติ</span></label>
-            <label><input type="radio" name="acct" value="analyst"><span><b>นักวิเคราะห์</b>ตรวจเคส รอ admin อนุมัติ</span></label>
           </div>
           <div class="field" id="companyField"><label for="company">ชื่อบริษัท / องค์กร *</label>
             <input class="input" id="company" maxlength="120" autocomplete="organization" required></div>
@@ -57,7 +56,6 @@
         </p>
         <div class="test-accounts" id="testAccounts">บัญชีทดสอบ (กดเพื่อกรอกอีเมล):<br>
           <button type="button" data-e="admin@example.com">admin</button>
-          <button type="button" data-e="analyst@example.com">analyst</button>
           <button type="button" data-e="client@example.com">client</button>
           <button type="button" data-e="julia@example.com">surveyor</button>
           <button type="button" data-e="yonwaree@example.com">user (ผู้เล่นเกม)</button>
@@ -87,7 +85,6 @@
   // ---------- ข้อความแจ้งด้านบนฟอร์ม ----------
   function showMsg(kind, role) {
     const M = {
-      game: `บัญชีนี้เป็นบัญชีผู้เล่นเกม ใช้ได้เฉพาะเกมจำลองสถานการณ์<br><a href="login.html?side=game" onclick="event.preventDefault();goGame()">ไปเล่นเกม →</a>`,
       pending: `ส่งคำขอเป็น<b>${esc(ROLE_TH[role] || 'เจ้าหน้าที่')}</b>แล้ว รอ admin อนุมัติ<br>เมื่ออนุมัติแล้ว ล็อกอินด้วยอีเมลนี้ได้เลย`,
       missing: 'บัญชีนี้ล็อกอินได้ แต่ยังไม่ได้ผูกกับตาราง users ให้ admin ตรวจสอบก่อน',
       confirm: 'สมัครแล้ว กรุณายืนยันอีเมลจากกล่องจดหมายก่อนเข้าสู่ระบบ',
@@ -125,16 +122,15 @@
       // ดูคำขอจากตาราง users ก่อน ถ้าไม่มี (ยังไม่ได้รัน SQL) ดูจากข้อมูลที่กรอกตอนสมัคร
       const req = p.requested_role || p.authUser?.user_metadata?.requested_role;
       if (req && !forGame) { await db.auth.signOut(); return showMsg('pending', req); }
-      if (params.get('side') === 'company') return showMsg('game');   // กดฝั่งคลังข้อมูล: บอกว่าบัญชีนี้ใช้ได้แค่เกม
-      return goGame();          // ที่เหลือ ผู้เล่นเกมไปเกม
+      return goGame();          // ผู้เล่นเกมไปเกมเสมอ (รวมถึงกดการ์ดคลังข้อมูล)
     }
-    if (forGame) return goGame();   // เจ้าหน้าที่กดเข้าเกม (เช่น admin/analyst ไปจัดการโจทย์ในเกม)
+    if (forGame) return goGame();   // เจ้าหน้าที่กดเข้าเกม (เช่น admin ไปจัดการโจทย์ในเกม)
     location.href = safeNext() || homeFor(p.role);
   }
 
   // ---------- สลับ ล็อกอิน / สมัคร ----------
   const acctType = () => $('input[name="acct"]:checked').value;
-  const isStaff = () => ['surveyor', 'analyst'].includes(acctType());
+  const isStaff = () => acctType() === 'surveyor';
   function setMode(on) {
     signup = on;
     $('#title').textContent = on ? 'สมัครสมาชิก' : 'Login';

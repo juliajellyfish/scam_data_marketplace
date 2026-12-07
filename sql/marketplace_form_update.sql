@@ -1,5 +1,6 @@
 -- =====================================================================
 -- AIE313 : อัปเดตฟอร์ม + การสมัครสมาชิก
+--   (อัปเดต: ยกเลิก role analyst แล้ว ขอเป็นเจ้าหน้าที่ได้แค่ surveyor ดู marketplace_remove_analyst.sql)
 --   1) หมวด "อื่น ๆ" + ช่องให้ระบุประเภทเอง        (scam_reports.category_other)
 --   2) ธนาคาร/วอลเล็ทของบัญชีมิจฉาชีพ               (scam_reports.scammer_bank)
 --   3) ตรวจเบอร์/เลขบัญชี/ความเสียหาย/วันที่ ในฐานข้อมูล (กันข้อมูลผิด แม้ส่งมาทาง AI หรือ API)
@@ -108,9 +109,9 @@ CREATE TRIGGER validate_field_report
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS company_name text;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS requested_role text;
 ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_requested_role_check;
-ALTER TABLE public.users ADD CONSTRAINT users_requested_role_check CHECK (requested_role IN ('surveyor', 'analyst'));
+ALTER TABLE public.users ADD CONSTRAINT users_requested_role_check CHECK (requested_role IN ('surveyor'));
 COMMENT ON COLUMN public.users.company_name IS 'ชื่อบริษัท/องค์กร (ลูกค้าองค์กร)';
-COMMENT ON COLUMN public.users.requested_role IS 'role ที่ขอตอนสมัคร (surveyor/analyst) รอ admin อนุมัติ; ระหว่างรอ role = user';
+COMMENT ON COLUMN public.users.requested_role IS 'role ที่ขอตอนสมัคร (surveyor) รอ admin อนุมัติ; ระหว่างรอ role = user';
 
 -- ทำงานก่อนเพิ่มแถวใน users ทุกครั้ง แต่จะแก้ค่าเฉพาะแถวที่เกิดจาก "การสมัครสมาชิก"
 -- (trigger handle_new_auth_user เดิมเป็นคนเพิ่มแถว => ไฟล์นี้ไม่แก้ trigger เดิม แค่ตรวจค่าก่อนบันทึก)
@@ -125,7 +126,7 @@ BEGIN
   IF NOT FOUND THEN RETURN NEW; END IF;
 
   -- สมัครเองได้แค่ client (ลูกค้า) หรือ user (ผู้เล่นเกม / รออนุมัติเป็นเจ้าหน้าที่)
-  IF meta->>'requested_role' IN ('surveyor', 'analyst') THEN
+  IF meta->>'requested_role' = 'surveyor' THEN
     NEW.role := 'user';
     NEW.requested_role := meta->>'requested_role';
   ELSIF NEW.role IN ('admin', 'analyst', 'surveyor') THEN
@@ -143,7 +144,7 @@ CREATE TRIGGER guard_signup_user BEFORE INSERT ON public.users
 
 -- บัญชีที่สมัครไว้ก่อนรันไฟล์นี้: ดึงคำขอเป็นเจ้าหน้าที่ + เบอร์ + ชื่อบริษัท จากข้อมูลตอนสมัครกลับมา
 UPDATE public.users u
-SET requested_role = CASE WHEN u.role = 'user' AND a.raw_user_meta_data->>'requested_role' IN ('surveyor', 'analyst')
+SET requested_role = CASE WHEN u.role = 'user' AND a.raw_user_meta_data->>'requested_role' = 'surveyor'
                           THEN a.raw_user_meta_data->>'requested_role' ELSE u.requested_role END,
     phone          = coalesce(u.phone, nullif(trim(a.raw_user_meta_data->>'phone'), '')),
     company_name   = coalesce(u.company_name, nullif(trim(a.raw_user_meta_data->>'company_name'), ''))
