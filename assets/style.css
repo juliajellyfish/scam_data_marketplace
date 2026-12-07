@@ -322,3 +322,9 @@ td.num,th.num{text-align:right}
   .cols-x span:not(.key){visibility:hidden}
   .chart-card td:first-child,.chart-card th:first-child,#catTable td:nth-child(2){min-width:150px}
 }
+
+/* บทความเตือนภัย (หน้าแรก + หน้า analyst) */
+.art-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;cursor:pointer}
+.card.art-card h3{margin:4px 0 0;color:var(--navy);font-size:21px;font-weight:600}
+.art-card p{margin:0;line-height:1.7}
+.art-card p.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

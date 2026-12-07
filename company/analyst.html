@@ -68,6 +68,8 @@
           <div class="field"><label>หมวด</label><select id="aCat"></select></div>
           <div class="field"><label>เนื้อหา *</label><textarea id="aContent" required style="min-height:180px"></textarea></div>
           <button class="btn navy block">เผยแพร่บทความ</button>
+          <button type="button" class="btn ghost block" id="artCancel" hidden onclick="resetArtForm()" style="margin-top:8px">ยกเลิกการแก้ไข</button>
+          <p class="muted" style="font-size:14px;margin:10px 0 0">บทความจะแสดงที่หน้าแรกของเว็บ ทุกคนอ่านได้โดยไม่ต้องล็อกอิน</p>
         </form>
         <div id="artList" class="grid"></div>
       </div>
@@ -347,16 +349,48 @@ async function loadArticles() {
   const { data, error } = await db.from('warning_articles').select('*').order('published_at', { ascending: false });
   if (error) return fail(error, 'โหลดบทความ');
   articles = data;
-  $('#artList').innerHTML = articles.map((a) => `<div class="card"><span class="badge">${esc(a.category || 'ทั่วไป')}</span>
-    <h3 style="margin:6px 0;color:var(--navy)">${esc(a.title)}</h3><p style="margin:0 0 6px">${esc(a.content)}</p>
-    <span class="muted" style="font-size:14px">${esc(users[a.author_id] || '')} · ${fdate(a.published_at)}</span></div>`).join('') || '<div class="empty card">ยังไม่มีบทความ</div>';
+  artKey = articles.length && !('id' in articles[0]) ? Object.keys(articles[0]).find((k) => /_id$/.test(k) && k !== 'author_id') : 'id';
+  $('#artList').innerHTML = articles.map((a, i) => `<div class="card"><span class="badge">${esc(a.category || 'ทั่วไป')}</span>
+    <h3 style="margin:6px 0;color:var(--navy)">${esc(a.title)}</h3><p style="margin:0 0 6px;white-space:pre-line">${esc(a.content)}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:14px">${esc(users[a.author_id] || '')} · ${fdate(a.published_at)}</span>
+      <span class="spacer"></span><button class="btn ghost sm" onclick="editArticle(${i})">✏️ แก้ไข</button>
+      ${me.role === 'admin' ? `<button class="btn danger sm" onclick="deleteArticle(${i})">🗑 ลบ</button>` : ''}</div></div>`).join('')
+    || '<div class="empty card">ยังไม่มีบทความ</div>';
+}
+// แก้ไข: เอาข้อมูลขึ้นฟอร์มเดิม แล้วปุ่มเปลี่ยนเป็น "บันทึกการแก้ไข"
+let editingArt = null, artKey = 'id';
+function editArticle(i) {
+  const a = articles[i]; editingArt = a;
+  $('#aTitle').value = a.title; $('#aCat').value = a.category || ''; $('#aContent').value = a.content;
+  $('#artForm button.block').textContent = 'บันทึกการแก้ไข'; $('#artCancel').hidden = false;
+  $('#artForm').scrollIntoView({ behavior: 'smooth' });
+}
+function resetArtForm() {
+  editingArt = null; $('#artForm').reset();
+  $('#artForm button.block').textContent = 'เผยแพร่บทความ'; $('#artCancel').hidden = true;
+}
+// ลบ: ตาม RLS ลบได้เฉพาะ admin (ปุ่มจึงแสดงเฉพาะ admin)
+async function deleteArticle(i) {
+  const a = articles[i];
+  if (!await confirmBox('ลบบทความนี้?', `"${a.title}" จะหายจากหน้าแรกทันที`, { ok: 'ลบบทความ', danger: true })) return;
+  const { data, error } = await db.from('warning_articles').delete().eq(artKey, a[artKey]).select(artKey);
+  if (error) return fail(error, 'ลบบทความ');
+  if (!data?.length) return toast('ลบไม่ได้ (ไม่มีสิทธิ์)', true);
+  if (editingArt === a) resetArtForm();
+  toast('ลบบทความแล้ว'); loadArticles();
 }
 $('#artForm').onsubmit = async (e) => {
   e.preventDefault();
-  const { error } = await db.from('warning_articles').insert({ author_id: me.id, title: $('#aTitle').value.trim(),
-    category: $('#aCat').value || null, content: $('#aContent').value.trim(), published_at: new Date().toISOString() });
+  const fields = { title: $('#aTitle').value.trim(), category: $('#aCat').value || null, content: $('#aContent').value.trim() };
+  if (editingArt) {
+    const { data, error } = await db.from('warning_articles').update(fields).eq(artKey, editingArt[artKey]).select(artKey);
+    if (error) return fail(error, 'แก้ไขบทความ');
+    if (!data?.length) return toast('แก้ไขไม่ได้ (ไม่มีสิทธิ์)', true);
+    resetArtForm(); toast('บันทึกการแก้ไขแล้ว'); return loadArticles();
+  }
+  const { error } = await db.from('warning_articles').insert({ author_id: me.id, ...fields, published_at: new Date().toISOString() });
   if (error) return fail(error, 'เผยแพร่บทความ');
-  $('#artForm').reset(); toast('เผยแพร่บทความแล้ว'); loadArticles();
+  resetArtForm(); toast('เผยแพร่บทความแล้ว'); loadArticles();
 };
 
 (async () => {

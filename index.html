@@ -38,6 +38,18 @@
     </div>
   </section>
 
+  <!-- บทความเตือนภัย: ส่วนกลาง ทุกคนอ่านได้ไม่ต้องล็อกอิน (RLS เปิดให้ anon อ่าน) นักวิเคราะห์เขียนจากหน้า analyst -->
+  <section class="section" id="articles">
+    <div class="container">
+      <h2 class="section-title">บทความเตือนภัย</h2>
+      <div class="row" style="justify-content:center;margin:-12px 0 22px;gap:10px;flex-wrap:wrap">
+        <select id="artCat" style="max-width:340px"><option value="">ทุกหมวด</option></select>
+      </div>
+      <div class="grid c3" id="artList"><div class="empty card">กำลังโหลด…</div></div>
+      <div style="text-align:center;margin-top:22px"><button class="btn ghost" id="artMore" hidden>ดูบทความทั้งหมด</button></div>
+    </div>
+  </section>
+
   <section class="section">
     <div class="container features">
       <div><div class="ic">📝</div><b>รวบรวมรายงานจริง</b><span>ผู้เสียหายและเจ้าหน้าที่ลงพื้นที่บันทึกเคส</span></div>
@@ -52,6 +64,36 @@
 <script>
   renderFooter();
   $('#gameCard').href = gameLink();
+
+  // ---------- บทความเตือนภัย ----------
+  let arts = [], showAll = false;
+  const ART_LIMIT = 6;
+  function drawArticles() {
+    const cat = $('#artCat').value;
+    const list = arts.filter((a) => !cat || (a.category || 'ทั่วไป') === cat);
+    const shown = showAll ? list : list.slice(0, ART_LIMIT);
+    $('#artList').innerHTML = shown.map((a) => `<div class="card art-card">
+        <span class="badge">${esc(a.category || 'ทั่วไป')}</span>
+        <h3>${esc(a.title)}</h3>
+        <p class="clamp">${esc(a.content)}</p>
+        <span class="muted" style="font-size:14px">${fdate(a.published_at)}</span></div>`).join('')
+      || '<div class="empty card">ยังไม่มีบทความในหมวดนี้</div>';
+    $('#artMore').hidden = showAll || list.length <= ART_LIMIT;
+    // กดที่การ์ดเพื่ออ่านเต็ม / ย่อกลับ
+    document.querySelectorAll('.art-card').forEach((c) => c.onclick = () => c.querySelector('p').classList.toggle('clamp'));
+  }
+  (async () => {
+    if (!db) return;
+    const { data, error } = await db.from('warning_articles').select('title, category, content, published_at')
+      .order('published_at', { ascending: false });
+    if (error) { $('#artList').innerHTML = '<div class="empty card">โหลดบทความไม่สำเร็จ</div>'; return; }
+    arts = data || [];
+    const cats = [...new Set(arts.map((a) => a.category || 'ทั่วไป'))].sort((x, y) => x.localeCompare(y, 'th'));
+    $('#artCat').innerHTML += cats.map((c) => `<option>${esc(c)}</option>`).join('');
+    $('#artCat').onchange = () => { showAll = false; drawArticles(); };
+    $('#artMore').onclick = () => { showAll = true; drawArticles(); };
+    drawArticles();
+  })();
   // ถ้าล็อกอินค้างไว้ ให้ปุ่มฝั่งคลังข้อมูลพาไปหน้าของ role เลย
   (async () => {
     renderTopbar(null, { noLogin: true });   // หน้าแรกไม่มีปุ่มล็อกอินด้านบน ให้กดการ์ดเข้าฝั่งของใครของมัน

@@ -164,7 +164,9 @@
         const staff = isStaff(), acct = $('input[name="acct"]:checked').value;
         const meta = { full_name: $('#fullName').value.trim(), phone: readPhone($('#form'), 'phone').value,
           ...(staff ? { role: 'user', requested_role: acct } : { role: 'client', company_name: $('#company').value.trim() }) };
-        const { data, error } = await db.auth.signUp({ email, password: pw, options: { data: meta } });
+        // ลิงก์ยืนยันอีเมลให้กลับมาที่เว็บนี้ (Site URL ของโปรเจกต์เป็นเว็บเกมของเพื่อน) ต้องเพิ่มโดเมนนี้ใน Redirect URLs ด้วย
+        const { data, error } = await db.auth.signUp({ email, password: pw,
+          options: { data: meta, emailRedirectTo: new URL('login.html', location.href).href } });
         if (error) return toast(authError(error), true);
         if (!data.session) return showMsg('confirm');
       } else {
