@@ -110,7 +110,7 @@ aie313-web/
 | 12 | `sql/marketplace_fix_signup_binding.sql` | ปิดช่องโหว่สมัครด้วยอีเมลที่มีอยู่แล้ว (ค่าเดียวกับในไฟล์ขั้น 5 แล้ว ใช้กับฐานข้อมูลที่รันขั้น 5 ไปก่อนแก้) |
 
 ไฟล์อื่นในโฟลเดอร์ sql:
-- `sql/analysis_queries.sql`: SQL วิเคราะห์ 20 คำสั่ง (Join / Aggregate / Grouping / Statistical) รันทีละคำสั่ง
+- `sql/analysis_queries.sql`: SQL วิเคราะห์ 19 คำสั่ง (Join / Aggregate / Grouping / Statistical) รันทีละคำสั่ง
 - `sql/marketplace_check.sql`: อ่านอย่างเดียว นับแถว + ดึงโครงสร้างตาราง
 - `sql/marketplace_rename_tables.sql`: ใช้เฉพาะฐานข้อมูลเก่าที่ตารางยังไม่มีคำนำหน้า `marketplace_` (ฐานข้อมูลใหม่ไม่ต้องรัน)
 - ถ้ารันขั้น 5 ซ้ำทีหลัง ต้องรันขั้น 6–8 ซ้ำด้วย เพราะไฟล์ขั้น 5 ลบ policy เดิมก่อนสร้างใหม่

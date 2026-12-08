@@ -1,7 +1,7 @@
 -- =====================================================================
 -- analysis_queries.sql : SQL วิเคราะห์ข้อมูล ส่วน Scam Data Marketplace
 -- ฐานข้อมูล PostgreSQL บน Supabase (รันใน SQL Editor ได้ทีละคำสั่ง)
--- 4 กลุ่ม x 5 คำสั่ง = 20 คำสั่ง
+-- 4 กลุ่ม รวม 19 คำสั่ง (กลุ่ม 1-3 กลุ่มละ 5 คำสั่ง, กลุ่ม 4 มี 4 คำสั่ง)
 --   กลุ่ม 1 Join | กลุ่ม 2 Aggregate | กลุ่ม 3 Grouping | กลุ่ม 4 Statistical/Mathematical
 -- ทุกคำสั่งมี "คำถามทางธุรกิจ" กำกับ ส่วน "แปลความหมาย" ให้เขียนในรายงานจากผลที่ได้จริง
 -- ตารางที่ใช้: users, scam_categories, scam_reports (ใช้ร่วมกับเว็บเกม)
@@ -208,7 +208,7 @@ ORDER BY c.name NULLS LAST, d.dataset_title NULLS LAST;
 
 -- =====================================================================
 -- กลุ่ม 4 : Statistical and Mathematical Functions
--- (STDDEV, VARIANCE, MODE(), PERCENTILE_CONT, CORR, ROUND, ABS)
+-- (STDDEV, VARIANCE, MODE(), PERCENTILE_CONT, CORR, ROUND)
 -- =====================================================================
 
 -- Q4.1 [STDDEV_SAMP, VARIANCE] ความเสียหายแต่ละหมวดแกว่งแค่ไหน (CV = SD/ค่าเฉลี่ย ยิ่งสูงยิ่งไม่สม่ำเสมอ)
@@ -249,21 +249,7 @@ SELECT MODE() WITHIN GROUP (ORDER BY method)  AS most_used_payment_method,
        COUNT(*)                               AS payments
 FROM marketplace_payments;
 
--- Q4.4 [Z-score, ABS, ROUND] เคสไหนเสียหายสูงผิดปกติเมื่อเทียบกับหมวดเดียวกัน (|z| > 2 = ค่าผิดปกติ)
-SELECT report_id, category, loss_amount, z_score
-FROM (SELECT r.report_id,
-             c.name AS category,
-             r.loss_amount,
-             ROUND((r.loss_amount - AVG(r.loss_amount) OVER w)
-                   / NULLIF(STDDEV_POP(r.loss_amount) OVER w, 0), 2) AS z_score
-      FROM scam_reports r
-      INNER JOIN scam_categories c ON c.id = r.category_id
-      WHERE r.status <> 'rejected'
-      WINDOW w AS (PARTITION BY r.category_id)) z
-WHERE ABS(z_score) > 2
-ORDER BY ABS(z_score) DESC;
-
--- Q4.5 [CORR, ROUND, เปอร์เซ็นต์] ราคาชุดข้อมูลสัมพันธ์กับยอดขายไหม และแต่ละชุดคิดเป็นกี่ % ของรายได้
+-- Q4.4 [CORR, ROUND, เปอร์เซ็นต์] ราคาชุดข้อมูลสัมพันธ์กับยอดขายไหม และแต่ละชุดคิดเป็นกี่ % ของรายได้
 SELECT ROUND(CORR(price, orders)::numeric, 3)        AS corr_price_vs_orders,
        ROUND(CORR(avg_rating, orders)::numeric, 3)   AS corr_rating_vs_orders
 FROM (SELECT d.dataset_id, d.price,

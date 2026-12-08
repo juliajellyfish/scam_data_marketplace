@@ -13,7 +13,7 @@
 | 4 | `02_functions_rls.sql` | ฟังก์ชัน 15 ตัว, trigger 5 ตัว, RLS และ policy ทุกตาราง |
 | 5 | `03_views.sql` | 12 Views (`marketplace_v_*`) |
 | 6 | `04_seed_data.sql` | ข้อมูลจำลอง |
-| 7 | `analysis_queries.sql` | SQL วิเคราะห์ 20 คำสั่ง (Join / Aggregate / Grouping / Statistical) รันทีละคำสั่ง |
+| 7 | `analysis_queries.sql` | SQL วิเคราะห์ 19 คำสั่ง (Join / Aggregate / Grouping / Statistical) รันทีละคำสั่ง |
 
 ## ตาราง 10 ตาราง
 
