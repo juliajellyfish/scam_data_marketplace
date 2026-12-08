@@ -74,6 +74,23 @@ function groupAgg(rows: any[], keyFn: (r: any) => string, valFn: (r: any) => num
     avg: round2(v.reduce((a, b) => a + b, 0) / v.length), min: Math.min(...v), max: Math.max(...v),
   })).sort((a, b) => b.sum - a.sum || b.count - a.count);
 }
+// วันที่วันนี้ตามเวลาไทย (UTC+7 ไม่มี daylight saving) ใช้ใน prompt ให้ "เมื่อ 3 วันก่อน" คิดวันถูกแม้ใช้ก่อน 7 โมงเช้า
+const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+
+// สรุปรายงานแบบเดียวกับแดชบอร์ด (view marketplace_v_*): นับเคสทุกสถานะ แต่ยอดเงินคิดเฉพาะเคสที่ยืนยันแล้ว
+// verifiedOnly = false เมื่อผู้ใช้กรองสถานะเองหรือจัดกลุ่มตามสถานะ (ยอดเงินคิดจากเคสในกลุ่มนั้นตรง ๆ)
+const MONEY_NOTE = 'จำนวนเคส (cases) นับทุกสถานะ ส่วนยอดเงิน (total/avg/min/max_loss) คิดเฉพาะเคสที่ยืนยันแล้ว (verified) เหมือนแดชบอร์ด';
+function caseAgg(rows: any[], keyFn: (r: any) => string, keyName: string, verifiedOnly: boolean) {
+  const g: Record<string, any[]> = {};
+  rows.forEach((r) => (g[keyFn(r)] ??= []).push(r));
+  return Object.entries(g).map(([k, list]) => {
+    const money = (verifiedOnly ? list.filter((r) => r.status === 'verified') : list).map((r) => num(r.loss_amount));
+    const sum = round2(money.reduce((a, b) => a + b, 0));
+    return { [keyName]: k, cases: list.length, verified: list.filter((r) => r.status === 'verified').length,
+      total_loss: sum, avg_loss: money.length ? round2(sum / money.length) : null,
+      min_loss: money.length ? Math.min(...money) : null, max_loss: money.length ? Math.max(...money) : null };
+  }).sort((a, b) => b.total_loss - a.total_loss || b.cases - a.cases);
+}
 const strProp = (description: string, extra: Record<string, unknown> = {}) => ({ type: 'string', description, ...extra });
 const numProp = (description: string) => ({ type: 'number', description });
 
@@ -223,22 +240,25 @@ const TOOLS: Record<string, Tool> = {
   },
   report_summary: {
     roles: ['admin'],
-    description: 'สรุปรายงานแบบ aggregation: จำนวนเคส ความเสียหายรวม/เฉลี่ย/ต่ำสุด/สูงสุด จัดกลุ่มตามหมวด สถานะ แหล่งที่มา หรือเดือน',
+    description: 'สรุปรายงานแบบ aggregation: จำนวนเคส ความเสียหายรวม/เฉลี่ย/ต่ำสุด/สูงสุด จัดกลุ่มตามหมวด สถานะ แหล่งที่มา หรือเดือน (ยอดเงินคิดเฉพาะเคสที่ยืนยันแล้ว เหมือนแดชบอร์ด)',
     parameters: { type: 'object', required: ['group_by'], properties: {
       group_by: strProp('จัดกลุ่มตาม', { enum: ['category', 'status', 'source_type', 'month'] }),
-      status: strProp('กรองเฉพาะสถานะ', { enum: ['pending', 'verified', 'rejected'] }),
+      status: strProp('กรองเฉพาะสถานะ (ไม่ต้องใส่ถ้าผู้ใช้ไม่ได้ถามเจาะจง)', { enum: ['pending', 'verified', 'rejected'] }),
     } },
     async run({ db }, a) {
-      let q = db.from('scam_reports').select('category_id, status, source_type, incident_date, loss_amount');
+      let q = db.from('scam_reports').select('category_id, status, source_type, incident_date, created_at, loss_amount');
       if (a.status) q = q.eq('status', a.status);
       const [r, cm] = await Promise.all([q, categoryMap(db)]);
       const key: Record<string, (x: any) => string> = {
         category: (x) => cm.byId[x.category_id] ?? '-', status: (x) => x.status, source_type: (x) => x.source_type,
-        month: (x) => String(x.incident_date).slice(0, 7) };
-      const rows = groupAgg(check(r) as any[], key[a.group_by] ?? key.category, (x) => num(x.loss_amount), a.group_by)
-        .map((g) => ({ [a.group_by]: g[a.group_by], cases: g.count, total_loss: g.sum, avg_loss: g.avg, min_loss: g.min, max_loss: g.max }));
-      const col = { category: 'c.name', status: 'r.status', source_type: 'r.source_type', month: "to_char(r.incident_date, 'YYYY-MM')" }[a.group_by as string] ?? 'c.name';
-      return { query: `SELECT ${col}, COUNT(*), SUM(r.loss_amount), AVG(r.loss_amount), MIN(r.loss_amount), MAX(r.loss_amount)\nFROM scam_reports r JOIN scam_categories c ON c.id = r.category_id${a.status ? `\nWHERE r.status = '${a.status}'` : ''}\nGROUP BY ${col} ORDER BY SUM(r.loss_amount) DESC`, rows };
+        month: (x) => String(x.incident_date ?? x.created_at).slice(0, 7) };
+      const group: string = key[a.group_by] ? a.group_by : 'category';
+      const verifiedOnly = !a.status && group !== 'status';
+      const rows = caseAgg(check(r) as any[], key[group], group, verifiedOnly);
+      const col = ({ category: 'c.name', status: 'r.status', source_type: 'r.source_type', month: "to_char(COALESCE(r.incident_date, r.created_at), 'YYYY-MM')" } as Record<string, string>)[group];
+      const f = verifiedOnly ? " FILTER (WHERE r.status = 'verified')" : '';
+      return { query: `SELECT ${col}, COUNT(*) AS cases, COUNT(*) FILTER (WHERE r.status = 'verified') AS verified,\n  SUM(r.loss_amount)${f}, AVG(r.loss_amount)${f}, MIN(r.loss_amount)${f}, MAX(r.loss_amount)${f}\nFROM scam_reports r JOIN scam_categories c ON c.id = r.category_id${a.status ? `\nWHERE r.status = '${a.status}'` : ''}\nGROUP BY ${col} ORDER BY 4 DESC`,
+        rows, note: verifiedOnly ? MONEY_NOTE : undefined };
     },
   },
   sales_summary: {
@@ -312,7 +332,7 @@ const TOOLS: Record<string, Tool> = {
   // ===== agent: สรุปแพทเทิร์นกลโกงที่ AI แกะไว้ (admin) =====
   pattern_summary: {
     roles: ['admin'],
-    description: 'สรุปรูปแบบ/มุกกลโกง (tactics) ที่พบบ่อย นับจำนวนเคสและความเสียหายรวมต่อรูปแบบ กรองตามหมวดหรือสถานะได้',
+    description: 'สรุปรูปแบบ/มุกกลโกง (tactics) ที่พบบ่อย นับจำนวนเคสต่อรูปแบบ (ตรงกับแดชบอร์ด "กลวิธีที่พบบ่อย") พร้อมหมวดที่พบและความเสียหายของเคสที่ยืนยันแล้ว กรองตามหมวดหรือสถานะได้',
     parameters: { type: 'object', properties: {
       category: strProp('ชื่อหมวด (บางส่วนก็ได้)'),
       status: strProp('สถานะรายงาน', { enum: ['pending', 'verified', 'rejected'] }),
@@ -324,12 +344,18 @@ const TOOLS: Record<string, Tool> = {
       const ids = await categoryIds(db, a.category);
       if (ids) q = q.in('category_id', ids.length ? ids : [-1]);
       const [r, cm] = await Promise.all([q, categoryMap(db)]);
+      // แตก tactics ออกเป็นแถวละ 1 มุก แล้วจัดกลุ่มตามมุกอย่างเดียว (เหมือน view marketplace_v_tactic_summary)
       const flat: any[] = [];
-      (check(r) as any[]).forEach((x) => (x.tactics ?? []).forEach((t: string) => flat.push({ t: t.trim(), cat: cm.byId[x.category_id], loss: num(x.loss_amount) })));
-      const rows = groupAgg(flat, (x) => `${x.t} | ${x.cat}`, (x) => x.loss, 'tactic | category')
-        .sort((x, y) => y.count - x.count).slice(0, a.limit ?? 15)
-        .map((g) => ({ 'tactic | category': g['tactic | category'], cases: g.count, total_loss: g.sum, avg_loss: g.avg }));
-      return { query: `SELECT t.tactic, c.name, COUNT(*), SUM(r.loss_amount), AVG(r.loss_amount)\nFROM scam_reports r CROSS JOIN LATERAL unnest(r.tactics) AS t(tactic)\n  JOIN scam_categories c ON c.id = r.category_id${a.status ? `\nWHERE r.status = '${a.status}'` : ''}\nGROUP BY t.tactic, c.name ORDER BY COUNT(*) DESC`, rows };
+      (check(r) as any[]).forEach((x) => (x.tactics ?? []).forEach((t: string) => flat.push({ ...x, t: String(t).trim(), cat: cm.byId[x.category_id] ?? '-' })));
+      const cats: Record<string, Set<string>> = {};
+      flat.forEach((x) => (cats[x.t] ??= new Set()).add(x.cat));
+      const verifiedOnly = !a.status;
+      const rows = caseAgg(flat, (x) => x.t, 'tactic', verifiedOnly)
+        .sort((x, y) => y.cases - x.cases || y.total_loss - x.total_loss).slice(0, a.limit ?? 15)
+        .map(({ min_loss, max_loss, ...g }) => ({ ...g, categories: [...cats[g.tactic as string]].join(', ') }));
+      const f = verifiedOnly ? " FILTER (WHERE r.status = 'verified')" : '';
+      return { query: `SELECT t.tactic, COUNT(*) AS cases, COUNT(*) FILTER (WHERE r.status = 'verified') AS verified,\n  SUM(r.loss_amount)${f}, AVG(r.loss_amount)${f}, string_agg(DISTINCT c.name, ', ') AS categories\nFROM scam_reports r CROSS JOIN LATERAL unnest(r.tactics) AS t(tactic)\n  JOIN scam_categories c ON c.id = r.category_id${a.status ? `\nWHERE r.status = '${a.status}'` : ''}\nGROUP BY t.tactic ORDER BY COUNT(*) DESC`,
+        rows, note: verifiedOnly ? MONEY_NOTE : undefined };
     },
   },
 
@@ -462,7 +488,7 @@ const ROLE_TH: Record<string, string> = { admin: 'ผู้ดูแลระบ
 
 function systemPrompt(role: string) {
   return `คุณคือผู้ช่วย AI ของระบบ "Scam Data Marketplace" (คลังข้อมูลกลโกงที่ผ่านการตรวจสอบ)
-ผู้ใช้ตอนนี้มีบทบาท: ${role} (${ROLE_TH[role] ?? role}) วันนี้คือ ${new Date().toISOString().slice(0, 10)}
+ผู้ใช้ตอนนี้มีบทบาท: ${role} (${ROLE_TH[role] ?? role}) วันนี้คือ ${todayBangkok()}
 กฎ:
 - ตอบเป็นภาษาไทย กระชับ สุภาพ (ถ้าผู้ใช้ถามภาษาอังกฤษให้ตอบภาษาอังกฤษ)
 - ข้อมูลทุกอย่างต้องมาจาก tool เท่านั้น ห้ามเดาตัวเลขหรือข้อมูลเอง ถ้าไม่มี tool ที่ตอบได้ ให้บอกตรง ๆ ว่าถามเรื่องนี้ไม่ได้ในบทบาทนี้

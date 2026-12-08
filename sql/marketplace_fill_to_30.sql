@@ -2,14 +2,14 @@
 -- marketplace_fill_to_30.sql : เติมตารางของ Marketplace ที่ยังมีไม่ถึง 30 แถว
 --   marketplace_datasets         12 -> 30  (เพิ่ม 18 ชุด: ชุดวิจัย/เชิงพาณิชย์/ฉบับร่าง ในหมวดที่มีเคสจริง)
 --   marketplace_dataset_records  ~27 -> 30+ (ชุดใหม่ได้เคส verified + ยินยอม ของหมวดเดียวกันอัตโนมัติ)
---   marketplace_api_keys         11 -> 30  (ลูกค้าหมุนเวียน key: มีทั้งที่ใช้งานและที่ยกเลิกแล้ว)
+--   marketplace_api_keys         -> 30     (ลูกค้าหมุนเวียน key: มีทั้งที่ใช้งานและที่ยกเลิกแล้ว)
 --   scam_evidences               15 -> 32  (หลักฐานของเคสที่ยังไม่มีไฟล์แนบ)
 -- ไม่แตะ scam_categories (ตารางอ้างอิงที่ใช้ร่วมกับเกมของเพื่อน)
 -- รันหลัง marketplace_data_fix.sql ได้ทั้งไฟล์ และรันซ้ำได้ (ไม่สร้างแถวซ้ำ)
 -- =====================================================================
 BEGIN;
 
--- ---------- marketplace_datasets +18 (ผู้สร้าง = นักวิเคราะห์ หมุนตามลำดับ) ----------
+-- ---------- marketplace_datasets +18 (ผู้สร้าง = admin หมุนตามลำดับ; ฐานข้อมูลเก่าที่ยังมี analyst ก็นับรวม) ----------
 INSERT INTO marketplace_datasets (dataset_title, category_id, description, file_format, license_type, price,
                                   version, is_published, created_by, created_at)
 SELECT v.title, c.id, v.description, v.file_format, v.license_type, v.price::numeric,
@@ -35,8 +35,8 @@ FROM (VALUES
   (1, 'บัญชีโซเชียลปลอม: เชิงพาณิชย์', 'แอบอ้างเป็นคนรู้จักยืมเงิน', 'ข้อความขอยืมเงินและเหตุผลที่อ้าง สำหรับระบบตรวจจับของธนาคาร', 'JSON', 'commercial', '6000.00', 'v1.0', true, '2026-10-18 17:00:00+07')
 ) AS v(pick, title, category, description, file_format, license_type, price, version, is_published, created)
 JOIN LATERAL (SELECT id FROM scam_categories WHERE name = v.category ORDER BY id LIMIT 1) c ON true
-JOIN LATERAL (SELECT id FROM users WHERE role = 'analyst' ORDER BY id
-              OFFSET v.pick % GREATEST((SELECT COUNT(*) FROM users WHERE role = 'analyst'), 1) LIMIT 1) a ON true
+JOIN LATERAL (SELECT id FROM users WHERE role IN ('admin', 'analyst') ORDER BY id
+              OFFSET v.pick % GREATEST((SELECT COUNT(*) FROM users WHERE role IN ('admin', 'analyst')), 1) LIMIT 1) a ON true
 WHERE NOT EXISTS (SELECT 1 FROM marketplace_datasets d WHERE d.dataset_title = v.title);
 
 -- เติมเคส verified + ยินยอม ลงชุดข้อมูลหมวดเดียวกัน (ชุดใหม่จะได้เคสตรงนี้)
@@ -47,15 +47,19 @@ JOIN scam_reports r ON r.category_id = d.category_id
 WHERE r.status = 'verified' AND r.consent_to_share
 ON CONFLICT DO NOTHING;
 
--- ---------- marketplace_api_keys +19 (เก็บเฉพาะ hash, ลูกค้าหมุนตามลำดับ, ทุก 3 อันถูกยกเลิก) ----------
+-- ---------- marketplace_api_keys เติมจนครบ 30 (sk_demo_11..30 เก็บเฉพาะ hash, ลูกค้าหมุนตามลำดับ, ทุก 3 อันถูกยกเลิก) ----------
+--   ฐานข้อมูลจริงมี key ที่ลูกค้าสร้างจากหน้าเว็บอีก 1 อัน จึงใช้แค่ 11..29; ฐานข้อมูลใหม่จาก seed จะได้ 11..30
 INSERT INTO marketplace_api_keys (user_id, key_prefix, key_hash, is_active, created_at, revoked_at)
 SELECT u.id, 'sk_demo_' || n, encode(sha256(convert_to('demo-secret-' || n, 'UTF8')), 'hex'),
        n % 3 <> 0,
        '2026-09-05 10:00:00+07'::timestamptz + (n - 11) * interval '4 days',
        CASE WHEN n % 3 = 0 THEN '2026-09-05 10:00:00+07'::timestamptz + (n - 11) * interval '4 days' + interval '20 days' END
-FROM generate_series(11, 29) AS n
+FROM generate_series(11, 30) AS n
 JOIN LATERAL (SELECT id FROM users WHERE role = 'client' ORDER BY id
               OFFSET n % GREATEST((SELECT COUNT(*) FROM users WHERE role = 'client'), 1) LIMIT 1) u ON true
+WHERE NOT EXISTS (SELECT 1 FROM marketplace_api_keys k WHERE k.key_prefix = 'sk_demo_' || n)
+ORDER BY n
+LIMIT (SELECT GREATEST(0, 30 - COUNT(*)) FROM marketplace_api_keys)
 ON CONFLICT (key_hash) DO NOTHING;
 
 -- ---------- scam_evidences: เติมให้เคสที่ยังไม่มีไฟล์แนบ จนรวมได้ 32 ----------

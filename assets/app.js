@@ -85,6 +85,47 @@ function fail(error, what = 'ทำรายการ') {
   toast(`${what}ไม่สำเร็จ: ${m}`, true);
 }
 
+// ---------- ข้อความเตือนของฟอร์มเป็นภาษาไทย ----------
+// เบราว์เซอร์เขียนข้อความเตือนตามภาษาเครื่อง (เช่น "Please fill out this field") ปนกับข้อความไทยที่ตั้งเอง
+// ตอนช่องไม่ผ่าน (event invalid) จึงแทนด้วยข้อความไทย แล้วล้างทิ้งเมื่อแก้ค่าหรือกดปุ่มส่งใหม่ (ให้ตรวจใหม่ทุกครั้ง)
+// ช่องที่หน้าเว็บตั้งข้อความเองอยู่แล้ว (เบอร์โทร เลขบัญชี รหัสผ่านไม่ตรงกัน) ไม่ยุ่ง
+function thaiValidationMessage(el) {
+  const v = el.validity;
+  if (v.valueMissing) return el.type === 'checkbox' ? 'กรุณาติ๊กช่องนี้' : el.type === 'radio' ? 'กรุณาเลือกหนึ่งตัวเลือก'
+    : el.tagName === 'SELECT' ? 'กรุณาเลือกจากรายการ' : 'กรุณากรอกช่องนี้';
+  if (v.typeMismatch) return el.type === 'email' ? 'รูปแบบอีเมลไม่ถูกต้อง (ตัวอย่าง name@company.com)' : 'รูปแบบไม่ถูกต้อง';
+  if (v.tooShort) return `ต้องมีอย่างน้อย ${el.minLength} ตัวอักษร (ตอนนี้ ${el.value.length})`;
+  if (v.tooLong) return `ยาวได้ไม่เกิน ${el.maxLength} ตัวอักษร`;
+  if (v.badInput) return 'กรุณากรอกเป็นตัวเลข';
+  if (v.rangeUnderflow) return `ต้องไม่น้อยกว่า ${el.min}`;
+  if (v.rangeOverflow) return `ต้องไม่มากกว่า ${el.max}`;
+  if (v.stepMismatch) return 'ตัวเลขไม่ตรงตามขั้นที่กำหนด';
+  if (v.patternMismatch) return el.title || 'รูปแบบไม่ถูกต้อง';
+  return '';
+}
+function clearThaiMsg(el) {
+  const m = el.dataset?.thMsg;
+  if (m === undefined) return;
+  if (el.validationMessage === m) el.setCustomValidity('');
+  delete el.dataset.thMsg;
+}
+document.addEventListener('invalid', (e) => {
+  const el = e.target;
+  if (!el.setCustomValidity || el.validity.customError) return;
+  const msg = thaiValidationMessage(el);
+  if (msg) { el.setCustomValidity(msg); el.dataset.thMsg = msg; }
+}, true);
+// แก้ค่าแล้วล้าง (radio ล้างทั้งกลุ่ม) / กดปุ่มในฟอร์มแล้วล้างทั้งฟอร์มก่อนเบราว์เซอร์ตรวจ (กันค่าที่ใส่ด้วยโค้ดแล้วยังค้างข้อความเก่า)
+// ใช้ event input อย่างเดียว (select/radio/checkbox ก็ส่ง input) ไม่ใช้ change เพราะช่องข้อความส่ง change ตอนเสีย focus
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  (el.type === 'radio' && el.name ? document.querySelectorAll(`input[type=radio][name="${CSS.escape(el.name)}"]`) : [el]).forEach(clearThaiMsg);
+}, true);
+document.addEventListener('click', (e) => {
+  const f = e.target.closest?.('button, input[type=submit]')?.form;
+  if (f) [...f.elements].forEach(clearThaiMsg);
+}, true);
+
 function showConfigNotice(where) {
   const box = document.createElement('div');
   box.className = 'notice container';
@@ -177,7 +218,7 @@ function renderFooter() {
       <p>ระบบคลังข้อมูลและจำลองสถานการณ์ฝึกรู้ทันมิจฉาชีพ<br>โครงงาน AIE313</p></div>
     <div><h4>คลังข้อมูล</h4><a href="${url('login.html?side=company')}">เข้าสู่ระบบคลังข้อมูล</a></div>
     <div><h4>ฝึกรู้ทัน</h4><a href="${url('login.html?side=game')}" onclick="event.preventDefault();goGame()">เกมจำลองสถานการณ์ →</a></div>
-    <div><h4>ติดต่อ</h4><a href="#">เกี่ยวกับเรา</a><a href="#">นโยบายความเป็นส่วนตัว</a><a href="#">คำถาม Q&amp;A</a></div>
+    <div><h4>โดนหลอก แจ้งเหตุ</h4><a href="tel:1441">สายด่วน AOC 1441</a><a href="https://www.thaipoliceonline.go.th" target="_blank" rel="noopener">แจ้งความออนไลน์ ↗</a></div>
   </div>`;
   document.body.appendChild(f);
 }

@@ -165,6 +165,5 @@ WHERE table_schema = 'public'
 SELECT id, name FROM public.scam_categories WHERE replace(name, ' ', '') = 'อื่นๆ';
 SELECT tgname, tgrelid::regclass FROM pg_trigger WHERE tgname IN ('validate_field_report', 'guard_signup_user');
 
--- (แนะนำ) ดูว่า trigger สมัครสมาชิกเดิมทำอะไร: ถ้ามันผูกบัญชีใหม่เข้ากับแถว users เดิมที่อีเมลตรงกัน
--- ใครสมัครด้วยอีเมลเจ้าหน้าที่ที่ยังไม่ผูก (ล็อกอินได้ = —) จะได้ role นั้นไปเลย เพราะตอนนี้ไม่ต้องยืนยันอีเมล
--- SELECT pg_get_functiondef('public.handle_new_auth_user'::regproc);
+-- trigger สมัครสมาชิกเดิมเคยผูกบัญชีใหม่เข้ากับแถว users เดิมที่อีเมลตรงกัน (สมัครสวมสิทธิ์ admin ได้ เพราะไม่ต้องยืนยันอีเมล)
+-- แก้แล้วใน marketplace_fix_signup_binding.sql (เลิกผูกด้วยอีเมล)

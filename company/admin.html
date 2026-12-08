@@ -171,11 +171,12 @@ const base = () => baseP ??= (async () => {
 
 // dropdown หมวด (เติมใหม่ทุกครั้งที่หมวดเปลี่ยน โดยคงค่าที่เลือกไว้)
 function fillCatSelects() {
-  const keep = (sel, html) => { const v = $(sel).value; $(sel).innerHTML = html; $(sel).value = v; };
+  // เติมตัวเลือกใหม่แต่คงค่าที่เลือกไว้ (ถ้าค่าเดิมยังมีอยู่ ไม่งั้นใช้ตัวเลือกแรก)
+  const keep = (sel, html) => { const v = $(sel).value; $(sel).innerHTML = html; if ([...$(sel).options].some((o) => o.value === v)) $(sel).value = v; };
   const opts = sortCats(cats.list).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   keep('#rCat', '<option value="">ทุกหมวด</option>' + opts);
   keep('#dCat', '<option value="">เลือกหมวด</option>' + opts);
-  keep('#aCat', '<option value="">ทั่วไป</option>' + cats.list.map((c) => `<option>${esc(c.name)}</option>`).join(''));
+  keep('#aCat', '<option>ทั่วไป</option>' +cats.list.map((c) => `<option>${esc(c.name)}</option>`).join(''));
 }
 
 // ================= 1) ภาพรวม =================
@@ -451,7 +452,10 @@ async function loadArticles() {
 let editingArt = null, artKey = 'id';
 function editArticle(i) {
   const a = articles[i]; editingArt = a;
-  $('#aTitle').value = a.title; $('#aCat').value = a.category || ''; $('#aContent').value = a.content;
+  const cat = a.category || 'ทั่วไป';
+  // หมวดเก่าที่ไม่มีในรายการแล้ว (เช่นถูกเปลี่ยนชื่อ) เพิ่มเป็นตัวเลือกไว้ จะได้ไม่หายตอนบันทึก
+  if (![...$('#aCat').options].some((o) => o.value === cat)) $('#aCat').add(new Option(cat, cat));
+  $('#aTitle').value = a.title; $('#aCat').value = cat; $('#aContent').value = a.content;
   $('#artForm button.block').textContent = 'บันทึกการแก้ไข'; $('#artCancel').hidden = false;
   $('#artForm').scrollIntoView({ behavior: 'smooth' });
 }
@@ -470,7 +474,7 @@ async function deleteArticle(i) {
 }
 $('#artForm').onsubmit = async (e) => {
   e.preventDefault();
-  const fields = { title: $('#aTitle').value.trim(), category: $('#aCat').value || null, content: $('#aContent').value.trim() };
+  const fields = { title: $('#aTitle').value.trim(), category: $('#aCat').value || 'ทั่วไป', content: $('#aContent').value.trim() };
   if (editingArt) {
     const { data, error } = await db.from('warning_articles').update(fields).eq(artKey, editingArt[artKey]).select(artKey);
     if (error) return fail(error, 'แก้ไขบทความ');

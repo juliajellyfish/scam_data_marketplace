@@ -100,7 +100,10 @@ async function loadMine() {
     db.from('marketplace_download_logs').select('purchase_id, key_id, access_type, rows_returned, accessed_at').order('accessed_at', { ascending: false }).limit(200),
   ]);
   [pu, rv, k, lg].forEach((r) => r.error && fail(r.error, 'โหลดข้อมูล'));
-  purchases = pu.data || []; myReviews = rv.data || []; keys = k.data || []; logs = lg.data || [];
+  purchases = pu.data || []; myReviews = rv.data || []; keys = k.data || [];
+  // เก็บเฉพาะประวัติของคำสั่งซื้อตัวเอง (admin เปิดหน้านี้ RLS ให้เห็นทุกคน จึงต้องกรองเองด้วย)
+  const mine = new Set(purchases.map((p) => p.purchase_id));
+  logs = (lg.data || []).filter((l) => mine.has(l.purchase_id));
 }
 
 function drawStats() {

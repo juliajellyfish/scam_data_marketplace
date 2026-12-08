@@ -4,13 +4,10 @@
 -- ตารางของ Marketplace ขึ้นต้นด้วย marketplace_ เพื่อแยกจากตารางของเว็บเกม
 -- ผู้รับผิดชอบ: จูเลีย อือรึเยอลา 1670902855
 --
--- ลำดับการรันของกลุ่ม:
---   1) SQL ของเพื่อน (users, scam_categories, scam_scenarios, ...)
---   2) ไฟล์นี้
---   3) friend_updates.sql (role ใหม่, auth_id, scenario_source_reports)
---   4) marketplace_seed_data.sql (ข้อมูลจำลอง) -> marketplace_rls_policies.sql (RLS + trigger + ฟังก์ชันสิทธิ์)
---   5) marketplace_chat_agent_update.sql -> marketplace_form_update.sql (คอลัมน์เพิ่มของ scam_reports: tactics, scammer_bank, ai_drafted ...)
---   6) marketplace_dashboard_views.sql (Views)  แล้ว analysis_queries.sql (SQL วิเคราะห์)
+-- ลำดับการรันทั้งหมด (ไฟล์ของเพื่อน + ของเรา) อยู่ใน README.md หัวข้อ "ลำดับการรันไฟล์ SQL"
+--   สรุป: game_scam (เพื่อน) -> ไฟล์นี้ -> game_scam_update (เพื่อน) -> marketplace_seed_data -> marketplace_rls_policies
+--         -> marketplace_chat_agent_update -> marketplace_form_update -> marketplace_dashboard_views
+--         -> marketplace_data_fix -> marketplace_fill_to_30 -> marketplace_remove_analyst -> marketplace_fix_signup_binding
 --   (marketplace_rename_tables.sql ใช้เฉพาะฐานข้อมูลเดิมที่ยังใช้ชื่อตารางแบบไม่มี marketplace_)
 --
 -- ใช้ตารางของเพื่อน 2 ตาราง:  users(id)  และ  scam_categories(id)

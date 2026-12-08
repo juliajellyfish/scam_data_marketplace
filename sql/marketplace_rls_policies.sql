@@ -2,7 +2,7 @@
 -- AIE313 : เปิด RLS และสร้าง policy ทุกตาราง ตาม 5 role
 --   user     = ประชาชน/ผู้เสียหาย : แจ้งรายงานของตัวเอง เล่นเกม อ่านบทความ
 --   surveyor = เจ้าหน้าที่ลงพื้นที่ : เหมือน user (บันทึกรายงานที่ตัวเองเก็บมา)
---   analyst  = ตรวจรายงาน จัดชุดข้อมูล เขียนบทความ ดูยอดขาย
+--   analyst  = (ยกเลิกแล้ว รวมเข้า admin ดู marketplace_remove_analyst.sql; is_staff() ยังนับไว้เผื่อฐานข้อมูลเก่า)
 --   client   = บริษัทลูกค้า : ดูแคตตาล็อก ซื้อ จ่ายเงิน รีวิว ใช้ API key ของตัวเอง
 --   admin    = ทำได้ทุกอย่าง
 --
@@ -74,29 +74,24 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 2) สมัครสมาชิกแล้วสร้าง/ผูกแถวใน users ให้อัตโนมัติ
---    - ถ้าอีเมลมีอยู่ใน users แล้ว (เช่นบัญชีจาก seed) จะผูก auth_id ให้แถวเดิม role เดิม
---    - ถ้าเป็นอีเมลใหม่ สร้างแถวใหม่ role = 'user'
---      (เลือกเป็น 'client' ได้ผ่าน options.data.role ตอน signUp ส่วน role อื่นต้องให้ admin ตั้ง)
+-- 2) สมัครสมาชิกแล้วสร้างแถวใน users ให้อัตโนมัติ role = 'user'
+--    (เลือกเป็น 'client' ได้ผ่าน options.data.role ตอน signUp ส่วน role อื่นต้องให้ admin ตั้ง)
+--    ไม่ผูกกับแถวเดิมที่อีเมลตรงกัน: โปรเจกต์ปิดการยืนยันอีเมล ถ้าผูกด้วยอีเมล ใครก็สมัครสวมแถว admin ใน seed ได้
+--    (รายละเอียดใน marketplace_fix_signup_binding.sql) อีเมลซ้ำ = ไม่สร้างแถว ไม่ได้สิทธิ์อะไร
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   wanted text := coalesce(NEW.raw_user_meta_data ->> 'role', 'user');
 BEGIN
-  UPDATE public.users SET auth_id = NEW.id
-  WHERE lower(email) = lower(NEW.email) AND auth_id IS NULL;
-
-  IF NOT FOUND THEN
-    INSERT INTO public.users (email, full_name, phone, role, auth_id)
-    VALUES (
-      NEW.email,
-      coalesce(NEW.raw_user_meta_data ->> 'full_name', split_part(NEW.email, '@', 1)),
-      NEW.raw_user_meta_data ->> 'phone',
-      CASE WHEN wanted IN ('user', 'client') THEN wanted ELSE 'user' END,
-      NEW.id)
-    ON CONFLICT (email) DO NOTHING;
-  END IF;
+  INSERT INTO public.users (email, full_name, phone, role, auth_id)
+  VALUES (
+    NEW.email,
+    coalesce(NEW.raw_user_meta_data ->> 'full_name', split_part(NEW.email, '@', 1)),
+    NEW.raw_user_meta_data ->> 'phone',
+    CASE WHEN wanted IN ('user', 'client') THEN wanted ELSE 'user' END,
+    NEW.id)
+  ON CONFLICT (email) DO NOTHING;
   RETURN NEW;
 END $$;
 

@@ -46,9 +46,23 @@ const session = await login.json();
 if (!login.ok) throw new Error('ล็อกอินไม่สำเร็จ: ' + (session.error_description || session.msg || login.status));
 const headers = { apikey: KEY, Authorization: `Bearer ${session.access_token}` };
 
+// ผู้ใช้ที่สมัครด้วยอีเมลจริง (ไม่ใช่โดเมนสมมติ example.com / *.example) ปิดอีเมล ชื่อ เบอร์ ชื่อบริษัท
+// แล้วแทนค่าเดียวกันในทุกตาราง (เช่นผลลัพธ์ในประวัติแชทที่มีรายชื่อผู้ใช้) ก่อนใส่ใน dataset
+const FAKE_DOMAIN = /(^|\.)example(\.com)?$/i;
+const MASK = [];   // [ค่าจริง, ค่าที่ใช้แทน]
+function maskUsers(users) {
+  return users.map((u) => {
+    if (FAKE_DOMAIN.test(String(u.email ?? '').split('@')[1] ?? '')) return u;
+    const m = { email: `user${u.id}@masked.example`, full_name: `ผู้ใช้ #${u.id}`, phone: null, company_name: null };
+    for (const k of Object.keys(m)) if (u[k] && String(u[k]).length >= 3) MASK.push([String(u[k]), m[k] ?? '(ปิดข้อมูล)']);
+    return { ...u, ...m };
+  });
+}
+const scrub = (s) => MASK.reduce((x, [real, fake]) => x.split(real).join(fake), s);
+
 const cell = (v) => {
   if (v === null || v === undefined) return '';
-  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const s = scrub(typeof v === 'object' ? JSON.stringify(v) : String(v));
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -69,7 +83,12 @@ mkdirSync(OUT_DIR, { recursive: true });
 const summary = [];
 for (const t of TABLES) {
   try {
-    const rows = await fetchAll(t);
+    let rows = await fetchAll(t);
+    if (t === 'users') {
+      rows = maskUsers(rows);
+      const n = rows.filter((u) => String(u.email).endsWith('@masked.example')).length;
+      if (n) console.log(`  (ปิดข้อมูลผู้ใช้ที่สมัครด้วยอีเมลจริง ${n} บัญชี)`);
+    }
     const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => !DROP_COLS.has(c));
     // ใส่ BOM ให้ Excel เปิดภาษาไทยได้ถูก
     const csv = '﻿' + [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
@@ -84,6 +103,7 @@ for (const t of TABLES) {
 writeFileSync(resolve(OUT_DIR, 'README.txt'),
   `AIE313 Scam Data Marketplace - ชุดข้อมูล (export ${new Date().toISOString()})\r\n` +
   `ข้อมูลทั้งหมดเป็นข้อมูลจำลอง เบอร์โทร/เลขบัญชี/อีเมลไม่ใช่ของจริง\r\n` +
+  `บัญชีที่สมัครทดสอบด้วยอีเมลจริงถูกปิดอีเมล/ชื่อ/เบอร์ (แสดงเป็น userN@masked.example)\r\n` +
   `ไม่รวมคอลัมน์: ${[...DROP_COLS].join(', ')}\r\n\r\n` +
   summary.map(([t, n]) => `${t}.csv\t${n} แถว`).join('\r\n') + '\r\n', 'utf8');
 
