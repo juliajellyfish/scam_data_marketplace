@@ -46,7 +46,8 @@ aie313-web/
 │  └─ admin.html         admin: ภาพรวม, ตรวจรายงาน, วิเคราะห์ข้อมูล, ชุดข้อมูล, ยอดขาย, บทความ, ผู้ใช้, หมวดกลโกง
 ├─ game/index.html       หน้าสำรอง: พาไปเว็บเกมตาม GAME_URL
 ├─ supabase/functions/company-chat/index.ts   Edge Function ของแชท AI
-├─ sql/                  ไฟล์ SQL ทั้งหมด (ลำดับการรันอยู่ด้านล่าง)
+├─ sql/                  ไฟล์ SQL ทีละขั้นที่ใช้แก้ฐานข้อมูลจริงระหว่างพัฒนา (ลำดับการรันอยู่ด้านล่าง)
+│  └─ submission/        ชุด SQL ส่งอาจารย์: 01 ตาราง, 02 ฟังก์ชัน/RLS, 03 Views, 04 ข้อมูลจำลอง, analysis_queries
 ├─ tools/export_dataset.mjs   ส่งออกข้อมูลจริงทุกตารางเป็น CSV + zip (Dataset)
 ├─ chat-local.bat        รันแชท AI บนเครื่องตัวเองเพื่อทดสอบ (ไม่ต้อง deploy)
 └─ DEPLOY_CHAT.md        วิธี deploy แชท AI, Tool ของแต่ละ role
@@ -89,7 +90,9 @@ aie313-web/
 - นับจำนวนแถวทุกตารางด้วย `sql/marketplace_check.sql` (ส่วนที่ 1)
 
 ## ลำดับการรันไฟล์ SQL (ฐานข้อมูลใหม่)
-รันใน Supabase > SQL Editor ทีละไฟล์ ทุกไฟล์รันซ้ำได้ (ไม่สร้างแถวซ้ำ)
+**ชุดที่ส่งอาจารย์คือ [sql/submission/](sql/submission/)** รวมผลสุดท้ายของทุกขั้นไว้ใน 4 ไฟล์ + analysis_queries.sql (game_scam → 01 → game_scam_update → 02 → 03 → 04) ได้ฐานข้อมูลเหมือนการรัน 12 ขั้นด้านล่าง
+
+ด้านล่างคือไฟล์ทีละขั้นที่ใช้จริงระหว่างพัฒนา รันใน Supabase > SQL Editor ทีละไฟล์ ทุกไฟล์รันซ้ำได้ (ไม่สร้างแถวซ้ำ)
 
 | ขั้น | ไฟล์ | ทำอะไร |
 |---|---|---|

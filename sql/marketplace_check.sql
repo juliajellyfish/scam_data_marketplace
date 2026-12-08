@@ -9,6 +9,8 @@
 SELECT 'users' AS table_name, COUNT(*) AS row_count FROM public.users
 UNION ALL SELECT 'scam_categories',             COUNT(*) FROM public.scam_categories
 UNION ALL SELECT 'scam_reports',                COUNT(*) FROM public.scam_reports
+UNION ALL SELECT 'scam_evidences',              COUNT(*) FROM public.scam_evidences
+UNION ALL SELECT 'warning_articles',            COUNT(*) FROM public.warning_articles
 UNION ALL SELECT 'marketplace_datasets',        COUNT(*) FROM public.marketplace_datasets
 UNION ALL SELECT 'marketplace_dataset_records', COUNT(*) FROM public.marketplace_dataset_records
 UNION ALL SELECT 'marketplace_purchases',       COUNT(*) FROM public.marketplace_purchases
